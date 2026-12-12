@@ -1,0 +1,12 @@
+---
+const links = ["/", "/about"];
+---
+<nav><button aria-expanded="false">Menu</button></nav>
+<script>
+  import { openMenu } from "../lib/menu";
+  document.querySelector("button")?.addEventListener("click", (e) => openMenu(e.currentTarget as HTMLElement));
+</script>
+<script is:inline>
+  import "/never-bundled.js";
+</script>
+<script type="application/ld+json">{"@context": "https://schema.org"}</script>

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { EXAMPLE, buildExample, scriptResult, tmp } from "./helpers.mjs";
 
 const { structure } = buildExample();
@@ -31,7 +32,7 @@ test("warns about curation for files that aren't in the graph", () => {
 });
 
 test("carries the framework catalog and control registry for the criteria view", () => {
-  const fw = path.join(path.dirname(new URL(import.meta.url).pathname), "../skills/code-graph/frameworks/tsc2017.json");
+  const fw = path.join(path.dirname(fileURLToPath(import.meta.url)), "../skills/code-graph/frameworks/tsc2017.json");
   const r = build({}, ["--framework", fw, "--controls", path.join(EXAMPLE, "code-graph/controls.json")]);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.html, /"EX-TEN-01"/);

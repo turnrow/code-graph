@@ -45,3 +45,20 @@ test("records file hashes and where the folder sits in its repository", () => {
   assert.match(node("src/lib/db.ts").hash, /^[0-9a-f]{40}$/);
   assert.equal(r.meta.repo_prefix, "examples/notes-app/");
 });
+
+test("keeps files whose names have non-ASCII characters", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const { script, tmp } = await import("./helpers.mjs");
+  const repo = tmp(), out = path.join(tmp(), "raw.json");
+  fs.mkdirSync(path.join(repo, "src"));
+  fs.writeFileSync(path.join(repo, "src/café.ts"), "export const a = 1;\n");
+  fs.writeFileSync(path.join(repo, "src/b.ts"), 'import { a } from "./café";\nexport const b = a;\n');
+  const git = (...a) => execFileSync("git", ["-C", repo, ...a], { stdio: "ignore" });
+  git("init", "-q"); git("add", "-A"); git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "t");
+  script("extract-ts.mjs", [repo, out, "--seeds", "src"]);
+  const g = JSON.parse(fs.readFileSync(out, "utf8"));
+  assert.deepEqual(g.nodes.map((n) => n.id).sort(), ["src/b.ts", "src/café.ts"]);
+  assert.ok(g.edges.some((e) => e.source === "src/b.ts" && e.target === "src/café.ts"));
+});

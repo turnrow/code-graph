@@ -34,8 +34,9 @@ const SEVERITIES = new Set(["high", "medium", "low"]);
 const ROLES = new Set(["implements", "enforces", "evidences", "depends-on"]);
 
 const blobs = Object.fromEntries(
-  execFileSync("git", ["-C", repo, "ls-files", "-s"], { encoding: "utf8", maxBuffer: 1 << 28 })
-    .split("\n").filter(Boolean).map((l) => { const [meta, f] = l.split("\t"); return [f, meta.split(" ")[1]]; }),
+  // -z: raw paths, so names with non-ASCII characters match (git quotes them otherwise).
+  execFileSync("git", ["-C", repo, "ls-files", "-s", "-z"], { encoding: "utf8", maxBuffer: 1 << 28 })
+    .split("\0").filter(Boolean).map((l) => { const [meta, f] = l.split("\t"); return [f, meta.split(" ")[1]]; }),
 );
 const lineCache = {};
 const linesOf = (f) => (lineCache[f] ??= fs.readFileSync(path.join(repo, f), "utf8").split("\n"));

@@ -20,9 +20,72 @@ Some of what a code graph says about a file is better said by the file itself: i
 
 A marker applies to the next line of code, so its line number is extracted, never hand-maintained. That removes the most common curation error: a `where`/`line` that drifted.
 
+## The tags, precisely
+
+`node cli.mjs metadata` checks everything below. A repo's `CODE-METADATA.md` points here and says which rules it turns on.
+
+### File header
+
+License lines, then one `@file` block, then code:
+
+```ts
+// SPDX-FileCopyrightText: 2026 Example Co
+// SPDX-License-Identifier: MIT
+
+/**
+ * @file The one database client every query goes through, with the owner guard
+ * built in.
+ *
+ * @req NOTE-01
+ * @control EX-ISO-01 enforces
+ */
+```
+
+| Tag | Meaning | Checked |
+| --- | --- | --- |
+| `SPDX-FileCopyrightText` / `SPDX-License-Identifier` | Copyright and license in the [REUSE](https://reuse.software/spec/) form, within the first six lines. | Both lines present together; the identifier is in `metadata.licenses` if the repo lists them. |
+| `@file <summary>` | One or two sentences on what the file is for. Not its name restated. | Present, not empty, the only `@file` block, before any code. |
+| `@req <ID>[, <ID>…]` | Requirements the file implements. | Every ID is in `metadata.requirements`. Off (and an error if used) when not configured. |
+| `@adr <NNN>[, <NNN>…]` | Decisions the file follows. | Every ID is in `metadata.adrs`. Off when not configured. |
+| `@control <ID> <role>` | A control in the repo's registry (`controls` in the config). Roles: `implements`, `enforces`, `evidences`, `depends-on`. One tag per control. | The control exists, the role is valid, and every control not marked `"noncode": true` has a file. Off when there is no registry. |
+| `@boundary <kind>` | Who can reach an entry point: `public`, `authenticated`, `agent` (a bearer token for an automated client), `internal`. | The value is valid; with `require: ["boundary"]`, every entry point has one. |
+| `@a11y-pattern <name>` | The [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/patterns/) pattern an interactive component follows. | The value is an APG pattern name. |
+
+`@req`, `@control`, `@boundary` and `@a11y-pattern` outside the `@file` block are errors: they would otherwise be silently ignored.
+
+**Entry points** are files whose path matches `metadata.entries`, plus any file that starts with `"use server"` once its leading comments are skipped (set `"useServer": false` to turn that off).
+
+### Line markers
+
+A marker is a line comment that applies to the next line of code; continue it on lines that start with `//` and three spaces. `INVARIANT` (a safeguard that must survive refactoring), `CONVENTION` (a rule nothing enforces), `SECURITY-EXCEPTION: <why> (<ref>)`, `A11Y-EXCEPTION: <why>` (a deliberate departure from WCAG 2.2 AAA), `I18N-EXEMPT: <why>` (text deliberately not translated). The check counts each kind, flags near-misses such as `SECURITYEXCEPTION`, empty text, and a marker with no code after it.
+
+### Data classification (Prisma)
+
+With `metadata.prisma` set to the schema path, `///` comments on models and fields carry `@class <public|internal|confidential|restricted> [personal]`, `@retention <policy>` and `@erase <requirement ID>|cascade`. A model's tags are the default for its fields; a field's tags override them. The check validates the values and reports `personal` fields with no `@erase` and `confidential` or higher with no `@retention`; `require: ["class"]` makes an unclassified model an error.
+
+### Config
+
+```json
+"metadata": {
+  "spec": "docs/CODE-METADATA.md",
+  "files": ["*.ts", "*.tsx", "*.mjs"],
+  "ignore": "^(node_modules|dist)/",
+  "scope": "^(src|app)/",
+  "licenses": ["MIT"],
+  "require": ["spdx", "file", "boundary", "class"],
+  "requirements": { "file": "docs/REQUIREMENTS.md", "pattern": "^\\|\\s*([A-Z]+-\\d+)\\s*\\|" },
+  "adrs": { "file": "docs/ARCHITECTURE.md", "pattern": "^\\|\\s*ADR-(\\d{3})", "dir": "docs/adr", "dirPattern": "^(\\d{3})-" },
+  "entries": "^app/.*/route\\.tsx?$",
+  "useServer": true,
+  "prisma": "prisma/schema.prisma"
+}
+```
+
+Every key is optional. `files` are `git ls-files` pathspecs (default `*.ts *.tsx *.js *.mjs`); `ignore` and `scope` are regular expressions on the repo-relative path; `pattern` must capture the ID in its first group. `require` can also be passed as `--require=spdx,file` to try a stricter rule before committing to it. `--json` prints the findings and every tagged file.
+
 ## Proposing it for a repo
 
-Don't add tags to someone's code unasked. When a repo has no such convention and the graph is meant to last, offer it: a short spec in the repo (what each tag means and what checks it), a check script in CI, and the tags applied to the files already described, as one comment-only pull request. Prove it is comment-only (compare the files' comment-stripped ASTs with the base branch) and run the repo's own checks.
+Don't add tags to someone's code unasked. When a repo has no such convention and the graph is meant to last, offer it: a short `CODE-METADATA.md` in the repo that points here and lists the rules it turns on, `cli.mjs metadata` in CI, and the tags applied to the files already described, as one comment-only pull request. Prove it is comment-only (compare the files' comment-stripped ASTs with the base branch) and run the repo's own checks.
 
 Keep the vocabulary small. A tag earns its place only if something checks it or a person reading that file needs it there. Risks, severity, test coverage, review status and AI authorship (per commit, not per file) stay out of the code.
 

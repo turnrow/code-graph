@@ -5,6 +5,7 @@
 //
 //   node cli.mjs build [--config <path>] [--out <dir>]   extract, arrange, assemble the viewer
 //   node cli.mjs check [--config <path>] [--strict]      extract, arrange, check the curation
+//   node cli.mjs metadata [--config <path>] [--json]     check the in-file metadata
 //   node cli.mjs extract | arrange                       one step
 //
 // Config paths are relative to the config file's folder, which is taken as the repo
@@ -19,7 +20,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [cmd, ...args] = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(n); return i > -1 ? args[i + 1] : undefined; };
-const COMMANDS = ["build", "check", "extract", "arrange"];
+const COMMANDS = ["build", "check", "metadata", "extract", "arrange"];
 if (!COMMANDS.includes(cmd)) {
   console.error(`Usage: node cli.mjs <${COMMANDS.join("|")}> [--config code-graph.config.json] [--out dir] [--strict]`);
   process.exit(2);
@@ -34,6 +35,17 @@ const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
 const base = path.dirname(configPath);
 const at = (p) => (p ? path.resolve(base, p) : undefined);
 const repo = at(config.repo ?? ".");
+if (cmd === "metadata") {
+  // Needs only the config and the repo; no outputs, so nothing is written anywhere.
+  try {
+    execFileSync(process.execPath, [path.join(here, "metadata.mjs"), repo, configPath,
+      ...(config.controls ? ["--controls", at(config.controls)] : []),
+      ...args.filter((a) => a === "--json" || a.startsWith("--require="))], { stdio: "inherit" });
+    process.exit(0);
+  } catch (e) {
+    process.exit(e.status ?? 1);
+  }
+}
 const out = path.resolve(flag("--out") ?? at(config.out) ?? path.join(os.tmpdir(), "code-graph", path.basename(repo)));
 if (out === repo || out.startsWith(repo + path.sep)) {
   console.error(`Outputs can't go inside the graphed repo (${out}); choose a folder outside it with --out.`);

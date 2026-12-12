@@ -1,13 +1,22 @@
 {
-  "name": "code-graph",
-  "description": "Builds a hybrid code graph for understanding a complex subsystem - AST extracts structure automatically, you read the code and curate meaning, and it renders as a self-contained HTML viewer.",
+  "name": "turnrow-code-graph",
+  "description": "Builds a hybrid code graph: the TypeScript compiler extracts structure, you read the code and curate meaning, and it renders an accessible viewer with architecture, risk and SOC 2 criteria views. Built on Johan Sebastian Navarro Cano's code-graph.",
   "author": {
-    "name": "Johan Sebastian Navarro Cano",
-    "email": "jcioweb@gmail.com",
-    "url": "https://github.com/jsnavarroc"
+    "name": "Turnrow Solutions Group, LLC",
+    "url": "https://turnrow.solutions"
   },
-  "homepage": "https://zenodo.org/records/21498564",
-  "repository": "https://github.com/jsnavarroc/code-graph",
+  "homepage": "https://github.com/turnrow/code-graph",
+  "repository": "https://github.com/turnrow/code-graph",
   "license": "MIT",
-  "keywords": ["code-graph", "architecture", "onboarding", "refactoring", "documentation", "ast"]
+  "keywords": [
+    "code-graph",
+    "architecture",
+    "onboarding",
+    "refactoring",
+    "documentation",
+    "ast",
+    "soc2",
+    "accessibility"
+  ],
+  "version": "2.0.0"
 }

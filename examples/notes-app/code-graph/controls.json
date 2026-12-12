@@ -1,0 +1,41 @@
+{
+  "note": "An example control registry. Control names, statements and mappings are illustrative, not advice for any real system.",
+  "scope": ["CC", "C1"],
+  "candidate": ["P"],
+  "controls": {
+    "EX-TEN-01": {
+      "name": "Workspace isolation",
+      "statement": "Every read and write of a note names its workspace, and the store refuses a note from another workspace.",
+      "type": "preventive, automated",
+      "owner": "Engineering",
+      "status": "draft",
+      "criteria": { "tsc2017": [{ "id": "CC6.1", "rel": "intersects" }, { "id": "C1.1", "rel": "intersects" }] }
+    },
+    "EX-LNK-01": {
+      "name": "Share-link access",
+      "statement": "A shared note is readable only through an unexpired link, and only that note.",
+      "type": "preventive, automated",
+      "owner": "Engineering",
+      "status": "draft",
+      "criteria": { "tsc2017": [{ "id": "CC6.1", "rel": "intersects" }, { "id": "CC6.7", "rel": "intersects" }] }
+    },
+    "EX-LOG-01": {
+      "name": "Event logging",
+      "statement": "Security-relevant events are logged with ids and kinds, never content.",
+      "type": "detective, automated",
+      "owner": "Engineering",
+      "status": "draft",
+      "criteria": { "tsc2017": [{ "id": "CC7.2", "rel": "intersects" }] }
+    },
+    "EX-CHG-01": {
+      "name": "Reviewed changes",
+      "statement": "Every change to main is reviewed by someone other than its author before it merges.",
+      "type": "preventive, manual",
+      "owner": "Engineering",
+      "status": "draft",
+      "noncode": true,
+      "evidence": "Pull request reviews and branch protection settings.",
+      "criteria": { "tsc2017": [{ "id": "CC8.1", "rel": "intersects" }] }
+    }
+  }
+}

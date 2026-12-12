@@ -1,0 +1,112 @@
+{
+ "_meta": {
+  "note": "Example curation for the notes app. Facts each file states about itself (summary, controls, conventions, safeguards) live in the file; this holds the rest. Entries carry curated_hash (to spot staleness) but no curated_commit, so code links follow the commit the graph was built from."
+ },
+ "src/lib/db.ts": {
+  "character": "The only place notes are stored. A module-level Map, so it lives as long as the process.",
+  "what": "Keeps notes in memory and offers get, list, save and delete, each taking the workspace the caller is in. findNoteAnywhere is the one function without a workspace, for share links.",
+  "why": "Putting the workspace check inside the store, not in each caller, means a feature can't forget it.",
+  "ux": "Invisible. It's why one team never sees another team's notes.",
+  "when": "On every request that reads or changes a note.",
+  "if_broken": "Notes leak between workspaces, or every request fails.",
+  "detect": "db.test.ts checks that a note can't be read from another workspace.",
+  "gotchas": [
+   {
+    "kind": "risk",
+    "severity": "medium",
+    "text": "Everything is in memory: a restart or a second server process loses or splits every note. Fine for the example; a real store must replace it before anyone keeps notes here.",
+    "where": "notes",
+    "line": 18
+   },
+   {
+    "kind": "convention",
+    "text": "findNoteAnywhere ignores workspaces by design; only the share-link code may call it.",
+    "where": "findNoteAnywhere",
+    "line": 41
+   }
+  ],
+  "curated_hash": "35ce774a59163aec9c4c64d6e4c0db7a90394ac2"
+ },
+ "src/features/sharing/links.ts": {
+  "character": "Share-link registry and lookup.",
+  "what": "Creates a link with a short random slug and an optional expiry, and turns a slug back into its note if the link still works.",
+  "why": "A link is the permission: whoever holds it can read that one note, so the slug has to be hard to guess and the lookup has to check expiry before anything else.",
+  "ux": "The 'Share' button's link, and what a visitor sees when they open it.",
+  "when": "When someone shares a note, and every time a link is opened.",
+  "if_broken": "Shared links stop working, or work after they should have expired.",
+  "detect": "No test covers it. A visitor would report a dead link; a leaked note would go unnoticed.",
+  "gotchas": [
+   {
+    "kind": "risk",
+    "severity": "high",
+    "text": "Slugs come from Math.random and are only 8 characters, so they can be guessed or predicted, and a guessed slug reads someone's note. Use crypto.randomBytes with at least 128 bits.",
+    "where": "createLink",
+    "line": 20
+   },
+   {
+    "kind": "risk",
+    "severity": "medium",
+    "text": "Logs the slug itself on every open, and a slug is a credential: anyone who can read the logs can open the note.",
+    "where": "noteForSlug",
+    "line": 32
+   }
+  ],
+  "curated_hash": "674b3b69abfd55124ce0a1febbacc58dad0af7a2"
+ },
+ "src/lib/session.ts": {
+  "character": "Session lookup, stateless functions over an in-memory map.",
+  "what": "Turns a session token into the person and workspace it belongs to, and refuses requests without one.",
+  "why": "The workspace must come from the server's record of the session, never from the request, or a caller could name any workspace.",
+  "ux": "Invisible until a session ends; then the person is asked to sign in.",
+  "when": "At the start of every signed-in request.",
+  "if_broken": "Nobody can sign in, or a request acts in the wrong workspace.",
+  "detect": "No direct test; people report it when they can't get in.",
+  "gotchas": [
+   {
+    "kind": "risk",
+    "severity": "medium",
+    "text": "Sessions never expire: a token works forever once issued, so a leaked token is never cut off.",
+    "where": "sessions",
+    "line": 14
+   }
+  ],
+  "curated_hash": "8041446b3e8fccce7038894a4eb461cd561fb8bf"
+ },
+ "src/features/notes/service.ts": {
+  "character": "Note operations for a signed-in person.",
+  "what": "Creates, edits and deletes notes in the caller's workspace, and logs creations and deletions.",
+  "why": "Routes stay thin; every rule about notes lives here, once.",
+  "ux": "Everything a person does to their notes.",
+  "when": "On each create, edit and delete request.",
+  "if_broken": "People can't change their notes.",
+  "detect": "service.test.ts covers create and delete.",
+  "gotchas": [
+   {
+    "kind": "risk",
+    "severity": "low",
+    "text": "Edits aren't logged, unlike creations and deletions, so there's no record of who changed a note.",
+    "where": "editNote",
+    "line": 20
+   }
+  ],
+  "curated_hash": "75ca12997f35156cf55001b7ba7dc692df34abe6"
+ },
+ "src/features/notes/search.ts": {
+  "character": "Search over one workspace's notes.",
+  "what": "Matches notes containing every word of the query, in title or body.",
+  "why": "Simple word matching is enough at this size; it reads through the store, so it stays inside the workspace.",
+  "ux": "The search box.",
+  "when": "When a list request carries a query.",
+  "if_broken": "Search returns nothing or everything.",
+  "detect": "No test covers it.",
+  "gotchas": [
+   {
+    "kind": "tidy",
+    "text": "Imports a type from the routes lane, the one rule break in this graph. Move NotesRequest's query shape into the feature, or pass the query string in.",
+    "where": "NotesRequest",
+    "line": 7
+   }
+  ],
+  "curated_hash": "a0113aba56896d50ae17cec2ec3ef5198c305491"
+ }
+}

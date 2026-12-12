@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests (extract, arrange, check, assemble)
+        run: npm test
+      - name: Example curation is current
+        run: npm run example:check -- --strict
+      - name: Viewer at WCAG 2.2 AAA (light and dark, desktop and phone, every view)
+        run: npm run test:viewer -- --screenshots screenshots
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: viewer-screenshots
+          path: screenshots/

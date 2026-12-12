@@ -302,3 +302,35 @@ When "Show summaries on cards" is off, a card's summary appears as a tooltip aft
 `frameworks/<id>.json` is a catalog: `{id, name, note, families:[{id, category, name, criteria:[{id, name}]}]}`. Criterion names are short plain-language labels, not the framework's licensed wording. `frameworks/tsc2017.json` ships with the skill.
 
 The registry (`controls.json`, kept with the curation, never inside the graphed repo) is `{note, scope:[family keys], candidate:[family keys], controls:{ID:{name, statement, type, owner, status, evidence?, noncode?, criteria:{<framework id>:[{id, rel}]}}}}`. `rel` uses the NIST IR 8477 set relationship: subset, intersects, equal, superset; default to `intersects` until someone has argued for more. `noncode: true` marks a control that lives outside the code (change approval, for instance), so its criteria read "covered outside code" rather than as a gap. `assemble.mjs` warns about any control a file cites that the registry doesn't define.
+
+## The config file and CLI (TypeScript and JavaScript)
+
+Step 1's decisions become `code-graph.config.json` at the root of the graphed repo, and `scripts/cli.mjs` does the structure work from it. See `examples/notes-app/code-graph.config.json` in this repository for a complete one.
+
+```json
+{
+  "title": "…", "subtitle": "the system-level introduction from Step 1",
+  "extract": { "seeds": ["src"], "exclude": "\\.test\\.ts$", "tests": "\\.test\\.ts$" },
+  "arrange": {
+    "lanes": [
+      { "name": "Shared", "sub": "used everywhere", "exempt": true, "match": ["^src/lib/"] },
+      { "name": "Entry points", "sub": "what a request reaches first", "match": ["^src/routes/"] },
+      { "name": "Features", "sub": "…", "match": ["^src/features/"] }
+    ],
+    "rule": "down",
+    "groups": { "rules": [{ "match": "^src/features/([^/]+)/", "name": "$1" }], "aliases": { "lib": "shared" } },
+    "tests": { "name": "Tests" }
+  },
+  "curation": "code-graph/curation.json",
+  "framework": "tsc2017",
+  "controls": "docs/compliance/controls.json"
+}
+```
+
+- **lanes**: first match wins, in order. Files no lane matches go to an "Other" lane and the run lists them, so the config can be completed. `exempt` lanes (shared code) are not judged by the rule.
+- **rule**: `down` (default) means a dependency should point to a later lane; an import from a later lane to an earlier one is a rule break. `none` turns the rule off.
+- **groups**: regex rules with `$1` captures, then the file's folder; `aliases` rename or merge groups.
+- **framework** and **controls**: optional; together they turn on the criteria view. `framework` is a catalog shipped in `frameworks/` (by name) or a path.
+
+`node scripts/cli.mjs build --config <repo>/code-graph.config.json [--out <dir>]` writes `ast-raw.json`, `structure.json` and `code-graph.html` to `--out`, or to `code-graph/<repo name>` in the system temp folder. It refuses an output folder inside the graphed repo. `node scripts/cli.mjs check` runs extract and arrange, then `scripts/check.mjs` on the curation; `--strict` makes stale entries errors, which suits CI.
+

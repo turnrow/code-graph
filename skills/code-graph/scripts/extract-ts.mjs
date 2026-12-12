@@ -242,7 +242,9 @@ try {
     .replace(/^git@([^:]+):/, "https://$1/").replace(/^(https?:\/\/)[^@/]+@/, "$1").replace(/\.git$/, "");
 } catch { /* no remote */ }
 fs.writeFileSync(out, JSON.stringify({
-  meta: { extractor: "typescript " + ts.version, repo: path.basename(repo), repo_url: repoUrl, commit: head, seeds,
+  // repo_prefix: where the graphed folder sits inside its git repository ("" at the root),
+  // so links to the code host point at the right path.
+  meta: { extractor: "typescript " + ts.version, repo: path.basename(repo), repo_url: repoUrl, repo_prefix: git("rev-parse", "--show-prefix").trim(), commit: head, seeds,
     exclude: exclude?.source ?? null, tests: testsRe?.source ?? null, granularity: "file" },
   nodes, edges,
   diagnostics: { external_packages: external, unresolved, dynamic_unresolvable: dynamic, out_of_scope_targets: outOfScope },

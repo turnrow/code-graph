@@ -55,11 +55,14 @@ Create a todo for each step. Each step below is a summary; the linked file has t
 full procedure, the `<CRITICAL>` details, and the real-use lessons. Read the
 step's file when you reach it — one level deep, so it loads complete.
 
-**Scripts do the structure; people and agents do the meaning.** For TypeScript and
-JavaScript, `scripts/cli.mjs` runs the structure steps from a
+**Scripts do the structure; people and agents do the meaning.** For TypeScript,
+JavaScript, Astro and Python, `scripts/cli.mjs` runs the structure steps from a
 `code-graph.config.json` at the repo root: `build` extracts, arranges by the
 config's lanes and assembles the viewer; `check` verifies the curation against the
-code (locations, severities, controls, staleness). Writing that config is Step 1's
+code (locations, severities, controls, staleness); `metadata` checks the tags files
+carry about themselves ([in-file-metadata.md](references/in-file-metadata.md)). A repo
+runs both in CI through the reusable `check.yml` workflow, pinned by commit SHA, and
+pins the plugin the same way in `.claude/settings.json` (Step 3). Writing that config is Step 1's
 decisions made concrete, with the human. Nothing in the CLI writes curation, and
 outputs always go outside the graphed repo. `build.py` remains the extractor for
 docs mode and, through graphify, for other languages. If the graph already exists and you only need to catch it up to code or
@@ -81,9 +84,10 @@ the system-level introduction paragraph. Don't decide any of these alone.
 The AST informs; the agent builds. Extraction produces the SKELETON (nodes +
 edges) — the ONLY layer that must never be guessed. The agent NEVER invents an
 edge; if the AST didn't extract it, it isn't drawn. Decide `code` vs `docs` mode
-with the human (the wrong mode fails silently). For TypeScript/JavaScript, run the
-bundled `scripts/extract-ts.mjs` (TypeScript compiler, no third-party install);
-for other languages, graphify — only after the human approves installing it.
+with the human (the wrong mode fails silently). For TypeScript, JavaScript and
+Astro, run the bundled `scripts/extract-ts.mjs` (TypeScript compiler); for Python,
+`scripts/extract-py.py` (Python's `ast`); neither needs a third-party install. For
+other languages, graphify — only after the human approves installing it.
 Report node and edge counts; stop at ~1500 nodes.
 
 → **[step-2-extract.md](references/step-2-extract.md)**

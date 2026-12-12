@@ -70,7 +70,8 @@ Pick the extractor by language. Both run locally with no API key.
 
 | The subsystem is... | Extractor |
 |---|---|
-| TypeScript / JavaScript (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`) | `scripts/extract-ts.mjs` — bundled, uses the TypeScript compiler |
+| TypeScript / JavaScript (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`) and Astro (`.astro`) | `scripts/extract-ts.mjs` — bundled, uses the TypeScript compiler |
+| Python (`.py`) | `scripts/extract-py.py` — bundled, uses Python's own `ast`; `"extract": { "language": "python" }` |
 | Any other language | graphify (tree-sitter) — a third-party install, see below |
 
 ### TypeScript / JavaScript: the bundled extractor (default)

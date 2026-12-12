@@ -47,6 +47,21 @@ Add it as a Claude Code plugin:
 /plugin install turnrow-code-graph@turnrow-code-graph
 ```
 
+To give every Claude Code session in a repository the plugin, commit a `.claude/settings.json` that declares this marketplace pinned to a commit and enables the plugin (merge these keys into an existing file):
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "turnrow-code-graph": {
+      "source": { "source": "github", "repo": "turnrow/code-graph", "ref": "<full commit SHA>" }
+    }
+  },
+  "enabledPlugins": { "turnrow-code-graph@turnrow-code-graph": true }
+}
+```
+
+A full SHA as `ref` needs Claude Code v2.1.324 or later, and each person accepts the folder's trust prompt once before project settings take effect. To move to a newer version, change the SHA in one reviewed commit, together with the CI pin below.
+
 Then ask for it: "build a code graph of the billing module", "map this subsystem before I refactor it". The skill works through eight steps with you: plan the scope and lanes together, extract, arrange, describe the files in batches you review, flag defects, verify what's on screen, and keep it current. [SKILL.md](skills/code-graph/SKILL.md) has the steps and the mistakes each one exists to prevent.
 
 ## Use the scripts directly
@@ -58,7 +73,17 @@ node path/to/code-graph/skills/code-graph/scripts/cli.mjs build --config code-gr
 node path/to/code-graph/skills/code-graph/scripts/cli.mjs check --config code-graph.config.json --strict
 ```
 
-Outputs go outside the graphed repository, to `--out` or a temp folder. The config's fields are described in [Step 3](skills/code-graph/references/step-3-arrange.md#the-config-file-and-cli-typescript-and-javascript); the description fields in [Step 5](skills/code-graph/references/step-5-curation.md). TypeScript and JavaScript are extracted with the TypeScript compiler; other languages and document collections go through the older `build.py` path described in [Step 2](skills/code-graph/references/step-2-extract.md) and [docs mode](skills/code-graph/references/docs-mode.md).
+```sh
+node path/to/code-graph/skills/code-graph/scripts/cli.mjs metadata --config code-graph.config.json
+```
+
+Outputs go outside the graphed repository, to `--out` or a temp folder. The config's fields are described in [Step 3](skills/code-graph/references/step-3-arrange.md#the-config-file-and-cli); the description fields in [Step 5](skills/code-graph/references/step-5-curation.md); the in-file metadata the `metadata` command checks in [in-file-metadata.md](skills/code-graph/references/in-file-metadata.md).
+
+Extractors, chosen by `extract.language`:
+- `typescript` (default): TypeScript, JavaScript and Astro components, with the TypeScript compiler.
+- `python`: Python, with Python's own `ast` module (Python 3.9 or later).
+
+Other languages and document collections go through the older `build.py` path described in [Step 2](skills/code-graph/references/step-2-extract.md) and [docs mode](skills/code-graph/references/docs-mode.md).
 
 ## Check it in CI
 
@@ -85,7 +110,7 @@ It organizes evidence; it is not compliance advice and doesn't make anything com
 
 ```sh
 npm ci
-npm test              # extractor, layout, check and assembly, against the example
+npm test              # extractors, layout, check, metadata and assembly, against the example and fixtures
 npm run test:viewer   # the built viewer in Chrome: axe at WCAG 2.2 AAA, every view, both themes, desktop and phone
 ```
 

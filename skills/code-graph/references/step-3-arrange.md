@@ -303,14 +303,14 @@ When "Show summaries on cards" is off, a card's summary appears as a tooltip aft
 
 The registry (`controls.json`, kept with the curation, never inside the graphed repo) is `{note, scope:[family keys], candidate:[family keys], controls:{ID:{name, statement, type, owner, status, evidence?, noncode?, criteria:{<framework id>:[{id, rel}]}}}}`. `rel` uses the NIST IR 8477 set relationship: subset, intersects, equal, superset; default to `intersects` until someone has argued for more. `noncode: true` marks a control that lives outside the code (change approval, for instance), so its criteria read "covered outside code" rather than as a gap. `assemble.mjs` warns about any control a file cites that the registry doesn't define.
 
-## The config file and CLI (TypeScript and JavaScript)
+## The config file and CLI
 
 Step 1's decisions become `code-graph.config.json` at the root of the graphed repo, and `scripts/cli.mjs` does the structure work from it. See `examples/notes-app/code-graph.config.json` in this repository for a complete one.
 
 ```json
 {
   "title": "…", "subtitle": "the system-level introduction from Step 1",
-  "extract": { "seeds": ["src"], "exclude": "\\.test\\.ts$", "tests": "\\.test\\.ts$" },
+  "extract": { "language": "typescript", "seeds": ["src"], "exclude": "\\.test\\.ts$", "tests": "\\.test\\.ts$" },
   "arrange": {
     "lanes": [
       { "name": "Shared", "sub": "used everywhere", "exempt": true, "match": ["^src/lib/"] },
@@ -323,14 +323,29 @@ Step 1's decisions become `code-graph.config.json` at the root of the graphed re
   },
   "curation": "code-graph/curation.json",
   "framework": "tsc2017",
-  "controls": "docs/compliance/controls.json"
+  "controls": "docs/compliance/controls.json",
+  "metadata": { "licenses": ["MIT"], "entries": "^src/routes/", "require": ["spdx", "boundary"] }
 }
 ```
+
+- **extract**: `language` picks the extractor: `typescript` (the default; `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs` and `.astro`) or `python` (`.py`, with `roots`: the folders absolute imports resolve against, by default the repo root and `src/`). `seeds` limit the files, `exclude` drops some, and `tests` names test files, which are read only for what they import. Both extractors write the same JSON.
 
 - **lanes**: first match wins, in order. Files no lane matches go to an "Other" lane and the run lists them, so the config can be completed. `exempt` lanes (shared code) are not judged by the rule.
 - **rule**: `down` (default) means a dependency should point to a later lane; an import from a later lane to an earlier one is a rule break. `none` turns the rule off.
 - **groups**: regex rules with `$1` captures, then the file's folder; `aliases` rename or merge groups.
 - **framework** and **controls**: optional; together they turn on the criteria view. `framework` is a catalog shipped in `frameworks/` (by name) or a path.
+- **metadata**: optional; the rules `cli.mjs metadata` checks. See [in-file-metadata.md](in-file-metadata.md#config).
 
 `node scripts/cli.mjs build --config <repo>/code-graph.config.json [--out <dir>]` writes `ast-raw.json`, `structure.json` and `code-graph.html` to `--out`, or to `code-graph/<repo name>` in the system temp folder. It refuses an output folder inside the graphed repo. `node scripts/cli.mjs check` runs extract and arrange, then `scripts/check.mjs` on the curation; `--strict` makes stale entries errors, which suits CI.
+
+`node scripts/cli.mjs metadata` checks the in-file metadata against the `metadata` rules. It reads only the config and the repo and writes nothing.
+
+### Setting up a repository
+
+A repository that keeps its graph commits the config, the curation, any controls registry and a short `CODE-METADATA.md`, never the generated HTML. Two pins keep every session and every CI run on the same reviewed version of this skill:
+
+- **Sessions:** `.claude/settings.json` declares the `turnrow-code-graph` marketplace with `"ref"` set to a full commit SHA and enables `turnrow-code-graph@turnrow-code-graph`. The README has the snippet.
+- **CI:** a job calls `turnrow/code-graph/.github/workflows/check.yml@<SHA>` with `code-graph-ref: <SHA>`, which runs `check --strict` and `metadata` with read-only permissions and no secrets.
+
+Use the same SHA for both, and move them together. There are no release tags yet; if they're added later, a SHA pin keeps working.
 

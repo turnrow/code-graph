@@ -11,6 +11,7 @@
   "scripts": {
     "example": "node skills/code-graph/scripts/cli.mjs build --config examples/notes-app/code-graph.config.json",
     "example:check": "node skills/code-graph/scripts/cli.mjs check --config examples/notes-app/code-graph.config.json",
+    "example:metadata": "node skills/code-graph/scripts/cli.mjs metadata --config examples/notes-app/code-graph.config.json",
     "test": "node --test test/*.test.mjs",
     "test:viewer": "node test/viewer-a11y.mjs"
   },

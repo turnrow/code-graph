@@ -34,6 +34,7 @@ const DOCS = {
 };
 const META = {
   licenses: ["MIT"],
+  copyright: true,
   requirements: { file: "docs/REQS.md", pattern: "^\\|\\s*([A-Z]+-\\d+)\\s*\\|" },
   adrs: { dir: "docs/adr" },
   entries: "^src/routes/",
@@ -87,6 +88,21 @@ test("license lines: identifier must be known and needs the copyright line", () 
   assert.match(m, /src\/a.ts:1: unknown license identifier GPL-3.0/);
   assert.match(m, /src\/a.ts:1: SPDX-License-Identifier without SPDX-FileCopyrightText/);
   assert.doesNotMatch(m, /src\/b.ts/);
+});
+
+test("the copyright line is required only when the repo asks for it", () => {
+  const files = { "src/a.ts": "// SPDX-License-Identifier: MIT\nexport {};\n" };
+  assert.match(msgs(run(files)).join("\n"), /without SPDX-FileCopyrightText/);
+  assert.deepEqual(msgs(run(files, { ...META, copyright: false }, { controls: undefined })), []);
+});
+
+test("a registry with controls: false leaves @control off", () => {
+  const r = run({ "src/a.ts": "export {};\n" }, { ...META, controls: false });
+  assert.deepEqual(msgs(r), []);
+});
+
+test("an ID source with a file needs a pattern", () => {
+  assert.throws(() => run({}, { requirements: { file: "docs/REQS.md" } }), /needs a "pattern"/);
 });
 
 test("without a licenses list any identifier is accepted", () => {

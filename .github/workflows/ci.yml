@@ -22,6 +22,8 @@ jobs:
         run: npm test
       - name: Example curation is current
         run: npm run example:check -- --strict
+      - name: Example in-file metadata
+        run: npm run example:metadata
       - name: Viewer at WCAG 2.2 AAA (light and dark, desktop and phone, every view)
         run: npm run test:viewer -- --screenshots screenshots
         env:

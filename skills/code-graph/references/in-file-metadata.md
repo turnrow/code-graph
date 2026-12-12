@@ -43,11 +43,11 @@ License lines, then one `@file` block, then code:
 
 | Tag | Meaning | Checked |
 | --- | --- | --- |
-| `SPDX-FileCopyrightText` / `SPDX-License-Identifier` | Copyright and license in the [REUSE](https://reuse.software/spec/) form, within the first six lines. | Both lines present together; the identifier is in `metadata.licenses` if the repo lists them. |
+| `SPDX-FileCopyrightText` / `SPDX-License-Identifier` | Copyright and license in the [REUSE](https://reuse.software/spec/) form, within the first six lines. | The identifier is in `metadata.licenses` if the repo lists them; with `"copyright": true`, the copyright line is present too. |
 | `@file <summary>` | One or two sentences on what the file is for. Not its name restated. | Present, not empty, the only `@file` block, before any code. |
 | `@req <ID>[, <ID>…]` | Requirements the file implements. | Every ID is in `metadata.requirements`. Off (and an error if used) when not configured. |
 | `@adr <NNN>[, <NNN>…]` | Decisions the file follows. | Every ID is in `metadata.adrs`. Off when not configured. |
-| `@control <ID> <role>` | A control in the repo's registry (`controls` in the config). Roles: `implements`, `enforces`, `evidences`, `depends-on`. One tag per control. | The control exists, the role is valid, and every control not marked `"noncode": true` has a file. Off when there is no registry. |
+| `@control <ID> <role>` | A control in the repo's registry (`controls` in the config). Roles: `implements`, `enforces`, `evidences`, `depends-on`. One tag per control. | The control exists, the role is valid, and every control not marked `"noncode": true` has a file. Off when there is no registry, or with `"controls": false` for a registry used only by the curation. |
 | `@boundary <kind>` | Who can reach an entry point: `public`, `authenticated`, `agent` (a bearer token for an automated client), `internal`. | The value is valid; with `require: ["boundary"]`, every entry point has one. |
 | `@a11y-pattern <name>` | The [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/patterns/) pattern an interactive component follows. | The value is an APG pattern name. |
 
@@ -72,6 +72,8 @@ With `metadata.prisma` set to the schema path, `///` comments on models and fiel
   "ignore": "^(node_modules|dist)/",
   "scope": "^(src|app)/",
   "licenses": ["MIT"],
+  "copyright": true,
+  "controls": true,
   "require": ["spdx", "file", "boundary", "class"],
   "requirements": { "file": "docs/REQUIREMENTS.md", "pattern": "^\\|\\s*([A-Z]+-\\d+)\\s*\\|" },
   "adrs": { "file": "docs/ARCHITECTURE.md", "pattern": "^\\|\\s*ADR-(\\d{3})", "dir": "docs/adr", "dirPattern": "^(\\d{3})-" },

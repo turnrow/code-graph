@@ -42,6 +42,7 @@ function idsFrom(root, src) {
   if (!src) return null;
   const ids = new Set();
   if (src.file) {
+    if (!src.pattern) throw new Error(`metadata: ${src.file} needs a "pattern" whose first group is the ID`);
     const text = fs.readFileSync(path.join(root, src.file), "utf8");
     for (const m of text.matchAll(new RegExp(src.pattern, "gm"))) ids.add(m[1]);
   }
@@ -62,7 +63,7 @@ export function checkMetadata(root, meta = {}, { controls: controlsPath, require
   const LICENSES = meta.licenses ? new Set(meta.licenses) : null;
   const REQ_IDS = idsFrom(root, meta.requirements);
   const ADR_IDS = idsFrom(root, meta.adrs);
-  const CONTROLS = controlsPath ? (JSON.parse(fs.readFileSync(controlsPath, "utf8")).controls ?? {}) : null;
+  const CONTROLS = controlsPath && meta.controls !== false ? (JSON.parse(fs.readFileSync(controlsPath, "utf8")).controls ?? {}) : null;
   const reqName = meta.requirements?.file ?? "the requirements";
   const ctlName = controlsPath ? path.relative(root, controlsPath).split(path.sep).join("/") : "the controls registry";
   const entryRe = re(meta.entries);
@@ -95,7 +96,7 @@ export function checkMetadata(root, meta = {}, { controls: controlsPath, require
       report.spdx++;
       if (LICENSES && !LICENSES.has(spdx[1]))
         err(f, lines.findIndex((l) => l.includes("SPDX-License-Identifier")) + 1, `unknown license identifier ${spdx[1]}`);
-      if (!lines.slice(0, 6).some((l) => /^\/\/\s*SPDX-FileCopyrightText:\s*\S/.test(l)))
+      if (meta.copyright && !lines.slice(0, 6).some((l) => /^\/\/\s*SPDX-FileCopyrightText:\s*\S/.test(l)))
         err(f, 1, "SPDX-License-Identifier without SPDX-FileCopyrightText");
     } else if (REQUIRE.has("spdx")) err(f, 1, "missing SPDX license lines");
 

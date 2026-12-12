@@ -36,11 +36,21 @@ const out = path.resolve(args[1]);
 
 // Load the TypeScript compiler from the graphed project first (same version the
 // project compiles with), then from the current directory, then from beside this
-// script. It is never installed by this script.
+// script. It is never installed by this script. A package without the JavaScript
+// compiler API (TypeScript 7's native "typescript" package exposes none) is
+// skipped, so a project on it is read with the next compiler found.
+function hasCompilerApi(t) {
+  return Boolean(t && typeof t.createSourceFile === "function" && t.sys && typeof t.resolveModuleName === "function");
+}
 function loadTypeScript() {
+  const skipped = [];
   for (const base of [path.join(repo, "package.json"), path.join(process.cwd(), "package.json"), import.meta.url]) {
-    try { return createRequire(base)("typescript"); } catch { /* try the next location */ }
+    let t;
+    try { t = createRequire(base)("typescript"); } catch { continue; /* try the next location */ }
+    if (hasCompilerApi(t)) return t;
+    skipped.push(`typescript ${t?.version ?? "?"} beside ${base}`);
   }
+  if (skipped.length) console.error(`No TypeScript with the JavaScript compiler API found (skipped: ${skipped.join("; ")}).`);
   console.error("typescript not found. Install the project's dependencies, or run\n" +
     "  npm install --ignore-scripts typescript\nin a working folder OUTSIDE the graphed repo and run this script from there.");
   process.exit(1);

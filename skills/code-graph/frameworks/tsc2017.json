@@ -1,0 +1,81 @@
+{
+ "id": "tsc2017",
+ "name": "SOC 2 Trust Services Criteria (2017, with 2022 points of focus)",
+ "note": "Criterion IDs are the AICPA's. Names are short plain-language summaries written for navigation, not the AICPA's wording; check the official text before quoting a criterion.",
+ "families": [
+  { "id": "CC1", "category": "Security", "name": "Control environment", "criteria": [
+   { "id": "CC1.1", "name": "Commitment to integrity and ethical values" },
+   { "id": "CC1.2", "name": "Independent oversight of internal control" },
+   { "id": "CC1.3", "name": "Structures, reporting lines and authority" },
+   { "id": "CC1.4", "name": "Commitment to competence" },
+   { "id": "CC1.5", "name": "Accountability for internal control" } ] },
+  { "id": "CC2", "category": "Security", "name": "Communication and information", "criteria": [
+   { "id": "CC2.1", "name": "Relevant, quality information" },
+   { "id": "CC2.2", "name": "Internal communication" },
+   { "id": "CC2.3", "name": "External communication" } ] },
+  { "id": "CC3", "category": "Security", "name": "Risk assessment", "criteria": [
+   { "id": "CC3.1", "name": "Objectives clear enough to assess risk" },
+   { "id": "CC3.2", "name": "Risks identified and analyzed" },
+   { "id": "CC3.3", "name": "Fraud risk considered" },
+   { "id": "CC3.4", "name": "Significant changes assessed" } ] },
+  { "id": "CC4", "category": "Security", "name": "Monitoring activities", "criteria": [
+   { "id": "CC4.1", "name": "Ongoing and separate evaluations" },
+   { "id": "CC4.2", "name": "Deficiencies communicated and corrected" } ] },
+  { "id": "CC5", "category": "Security", "name": "Control activities", "criteria": [
+   { "id": "CC5.1", "name": "Control activities selected and developed" },
+   { "id": "CC5.2", "name": "General controls over technology" },
+   { "id": "CC5.3", "name": "Policies put into action through procedures" } ] },
+  { "id": "CC6", "category": "Security", "name": "Logical and physical access", "criteria": [
+   { "id": "CC6.1", "name": "Logical access security over protected information" },
+   { "id": "CC6.2", "name": "User registration and authorization" },
+   { "id": "CC6.3", "name": "Access granted, changed and removed by least privilege" },
+   { "id": "CC6.4", "name": "Physical access restricted" },
+   { "id": "CC6.5", "name": "Disposal of assets and data" },
+   { "id": "CC6.6", "name": "Protection against threats from outside the system" },
+   { "id": "CC6.7", "name": "Transmission and movement of information restricted" },
+   { "id": "CC6.8", "name": "Unauthorized or malicious software prevented or detected" } ] },
+  { "id": "CC7", "category": "Security", "name": "System operations", "criteria": [
+   { "id": "CC7.1", "name": "Vulnerabilities and configuration changes detected" },
+   { "id": "CC7.2", "name": "Anomalies monitored" },
+   { "id": "CC7.3", "name": "Security events evaluated" },
+   { "id": "CC7.4", "name": "Incidents responded to" },
+   { "id": "CC7.5", "name": "Recovery from incidents" } ] },
+  { "id": "CC8", "category": "Security", "name": "Change management", "criteria": [
+   { "id": "CC8.1", "name": "Changes authorized, tested, approved and implemented" } ] },
+  { "id": "CC9", "category": "Security", "name": "Risk mitigation", "criteria": [
+   { "id": "CC9.1", "name": "Business disruption risk mitigated" },
+   { "id": "CC9.2", "name": "Vendor and business partner risk managed" } ] },
+  { "id": "A1", "category": "Availability", "name": "Availability", "criteria": [
+   { "id": "A1.1", "name": "Capacity managed" },
+   { "id": "A1.2", "name": "Backups, environmental protection and recovery infrastructure" },
+   { "id": "A1.3", "name": "Recovery plan tested" } ] },
+  { "id": "C1", "category": "Confidentiality", "name": "Confidentiality", "criteria": [
+   { "id": "C1.1", "name": "Confidential information identified and protected" },
+   { "id": "C1.2", "name": "Confidential information disposed of" } ] },
+  { "id": "PI1", "category": "Processing integrity", "name": "Processing integrity", "criteria": [
+   { "id": "PI1.1", "name": "Processing objectives and specifications defined" },
+   { "id": "PI1.2", "name": "Inputs complete and accurate" },
+   { "id": "PI1.3", "name": "Processing complete, accurate and timely" },
+   { "id": "PI1.4", "name": "Outputs complete, accurate and delivered as intended" },
+   { "id": "PI1.5", "name": "Stored data complete and accurate" } ] },
+  { "id": "P", "category": "Privacy", "name": "Privacy", "criteria": [
+   { "id": "P1.1", "name": "Notice of privacy practices" },
+   { "id": "P2.1", "name": "Choice and consent" },
+   { "id": "P3.1", "name": "Collection limited to stated purposes" },
+   { "id": "P3.2", "name": "Explicit consent where required" },
+   { "id": "P4.1", "name": "Use limited to stated purposes" },
+   { "id": "P4.2", "name": "Retention" },
+   { "id": "P4.3", "name": "Disposal" },
+   { "id": "P5.1", "name": "Access by data subjects" },
+   { "id": "P5.2", "name": "Correction requests" },
+   { "id": "P6.1", "name": "Disclosure to third parties with consent" },
+   { "id": "P6.2", "name": "Record of authorized disclosures" },
+   { "id": "P6.3", "name": "Record of unauthorized disclosures" },
+   { "id": "P6.4", "name": "Third-party privacy commitments" },
+   { "id": "P6.5", "name": "Third parties report unauthorized disclosures" },
+   { "id": "P6.6", "name": "Breach and incident notification" },
+   { "id": "P6.7", "name": "Accounting of disclosures to data subjects" },
+   { "id": "P7.1", "name": "Personal information accurate and complete" },
+   { "id": "P8.1", "name": "Inquiries, complaints and disputes handled" } ] }
+ ]
+}

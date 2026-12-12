@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>__TITLE__</title>
+<!--
+  Code-graph viewer. Five markers are filled at assembly time (see
+  references/step-3-arrange.md): the title, the subtitle, the lanes JSON, the
+  nodes-and-edges JSON and the curation JSON. Nothing project-specific lives in
+  this file: every visible label comes from those markers or from STRINGS below.
+
+  Standards: WCAG 2.2 AAA (text contrast 7:1 in both themes, 44px targets,
+  visible focus, keyboard operable, no information by color alone), mobile
+  first, light and dark themes (system setting, or data-theme on <html>), interface text localizable (STRINGS) with
+  logical CSS properties so right-to-left languages lay out correctly.
+-->
+<style>
+  :root{
+    color-scheme: light;
+    --bg:#ffffff; --surface:#f5f6f8; --surface2:#eceef2; --border:#7c8594;
+    --text:#111418; --text2:#353c47; --focus:#0b57d0;
+    --edge:#5b6472; --out:#0b57d0; --in:#8a2be2; --break:#931a11; --flag-bg:#fff4e5; --flag-border:#b54708;
+    --l0:#4b5563; --l1:#0b57d0; --l2:#0f7a3d; --l3:#8a2be2; --l4:#b54708; --l5:#0e7490; --l6:#a21caf; --l7:#6b4f00;
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --bg:#0d0f14; --surface:#161923; --surface2:#1f2433; --border:#7d869a;
+    --text:#f1f3f6; --text2:#c9cfd9; --focus:#8ab4ff;
+    --edge:#9aa3b2; --out:#8ab4ff; --in:#d0a6ff; --break:#ff9b8f; --flag-bg:#2a1e14; --flag-border:#ffb366;
+    --l0:#c9cfd9; --l1:#8ab4ff; --l2:#6fdc9c; --l3:#d0a6ff; --l4:#ffb366; --l5:#67d8f5; --l6:#f3a6f7; --l7:#e8c95a;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      color-scheme: dark;
+      --bg:#0d0f14; --surface:#161923; --surface2:#1f2433; --border:#7d869a;
+      --text:#f1f3f6; --text2:#c9cfd9; --focus:#8ab4ff;
+      --edge:#9aa3b2; --out:#8ab4ff; --in:#d0a6ff; --break:#ff9b8f; --flag-bg:#2a1e14; --flag-border:#ffb366;
+      --l0:#c9cfd9; --l1:#8ab4ff; --l2:#6fdc9c; --l3:#d0a6ff; --l4:#ffb366; --l5:#67d8f5; --l6:#f3a6f7; --l7:#e8c95a;
+    }
+  }
+  *, *::before, *::after{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body.cg{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:1rem;line-height:1.5}
+  .cg :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  .cg .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .cg .skip{position:absolute;inset-inline-start:.5rem;inset-block-start:-4rem;background:var(--surface);color:var(--text);padding:.75rem 1rem;border:2px solid var(--focus);border-radius:.5rem;z-index:10}
+  .cg .skip:focus{inset-block-start:.5rem}
+  .cg button,.cg select,.cg input{font:inherit;color:inherit}
+  .cg .btn{min-height:44px;min-width:44px;padding:.5rem .9rem;border-radius:.5rem;border:1px solid var(--border);background:var(--surface);cursor:pointer}
+  .cg .btn:hover{background:var(--surface2)}
+  .cg .btn[aria-pressed="true"]{background:var(--surface2);border-width:2px;font-weight:600}
+  .cg .btn[aria-pressed="true"]::before{content:"✓ "}
+
+  .cg .page{display:flex;flex-direction:column;min-height:100vh}
+  .cg header.top{padding:1rem 1rem .5rem;max-width:80rem}
+  .cg h1{font-size:1.5rem;line-height:1.25;margin:0 0 .25rem}
+  .cg .subtitle{color:var(--text2);margin:0 0 .5rem;max-width:70ch}
+  .cg .intro{color:var(--text2);margin:0 0 .75rem;max-width:70ch}
+  .cg .row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+  .cg .controls{padding:0 1rem 1rem;display:flex;flex-direction:column;gap:.75rem}
+  .cg .search label{display:block;font-weight:600;margin-block-end:.25rem}
+  .cg #cg-search{width:100%;max-width:32rem;min-height:44px;padding:.5rem .75rem;border:1px solid var(--border);border-radius:.5rem;background:var(--bg)}
+  .cg .check{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;cursor:pointer}
+  .cg .check input{width:1.25rem;height:1.25rem}
+  .cg fieldset{border:0;padding:0;margin:0}
+  .cg legend{font-weight:600;padding:0;margin-block-end:.25rem}
+  .cg .lanebtn{border-inline-start:6px solid var(--lc)}
+  .cg select{min-height:44px;padding:.5rem .75rem;border:1px solid var(--border);border-radius:.5rem;background:var(--bg)}
+  .cg .status{color:var(--text2)}
+  .cg .results{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:0;padding:0}
+  .cg .results .btn{text-align:start}
+  .cg .results .path{display:block;font-size:.875rem;color:var(--text2);word-break:break-all}
+
+  .cg .body{display:flex;flex-direction:column;gap:1rem;padding:0 1rem 2rem}
+  .cg #cg-map{position:relative;min-width:0}
+  .cg #cg-edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  .cg #cg-edges path{fill:none;stroke:var(--edge);stroke-width:1;opacity:.16}
+  .cg #cg-edges path.cg-out{stroke:var(--out);stroke-width:2.5;opacity:1}
+  .cg #cg-edges path.cg-in{stroke:var(--in);stroke-width:2.5;opacity:1;stroke-dasharray:6 4}
+  .cg #cg-edges path.cg-break{stroke:var(--break);opacity:.9;stroke-width:2}
+  .cg #cg-edges path.cg-dim{opacity:.04}
+  .cg .lane{position:relative;margin-block-end:1.5rem;padding-inline-start:.75rem;border-inline-start:6px solid var(--lc)}
+  .cg .lane h2{font-size:1.125rem;margin:0}
+  .cg .lane .lane-sub{color:var(--text2);margin:0 0 .5rem;max-width:70ch}
+  .cg .nodes{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:0;padding:0}
+  .cg .node{position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:44px;max-width:22rem;padding:.4rem .7rem;border:1px solid var(--border);border-radius:.5rem;background:var(--surface);text-align:start;cursor:pointer}
+  .cg .node:hover{background:var(--surface2)}
+  .cg .node .lbl{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.875rem;word-break:break-all}
+  .cg .node .deg{font-size:.875rem;color:var(--text2)}
+  .cg .node .mark{font-size:.875rem}
+  .cg .node.cg-sel{border:3px solid var(--text);background:var(--surface2)}
+  .cg .node.cg-n-out{border:2px solid var(--out)}
+  .cg .node.cg-n-in{border:2px dashed var(--in)}
+  .cg .node.cg-fade{border-color:transparent;background:var(--bg)}
+  .cg .node.cg-fade .lbl,.cg .node.cg-fade .deg{color:var(--text2)}
+  .cg .node.cg-hit{outline:3px solid var(--focus);outline-offset:2px}
+  .cg .node .sum{font-size:.875rem;color:var(--text);max-width:21rem}
+  .cg .node .tags{display:flex;flex-wrap:wrap;gap:.25rem;margin-block-start:.15rem}
+  .cg .tag{display:inline-block;font-size:.8125rem;font-weight:600;padding:0 .4rem;border-radius:.25rem;border:1px solid var(--flag-border);background:var(--flag-bg);color:var(--text)}
+  .cg [hidden]{display:none!important}
+
+  .cg #cg-panel{background:var(--surface);border:1px solid var(--border);padding:1rem;position:fixed;inset-inline:0;inset-block-end:0;max-height:70vh;overflow:auto;border-radius:.75rem .75rem 0 0;z-index:5;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
+  .cg #cg-panel:not(.open){display:none}
+  body.cg.sheet-open .body{padding-block-end:72vh}
+  .cg #cg-panel h2{font-size:1.25rem;margin:.25rem 0;word-break:break-all}
+  .cg #cg-panel .file{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.875rem;color:var(--text2);word-break:break-all;margin:0 0 .5rem}
+  .cg #cg-panel .meta{display:flex;flex-wrap:wrap;gap:.5rem;margin:.25rem 0 .75rem;color:var(--text2)}
+  .cg #cg-panel .badge{border-inline-start:6px solid var(--lc);padding-inline-start:.5rem;color:var(--text);font-weight:600}
+  .cg #cg-panel dl{margin:0}
+  .cg #cg-panel dt{font-weight:700;margin-block-start:.9rem}
+  .cg #cg-panel dd{margin:0}
+  .cg #cg-panel .warn{border-inline-start:4px solid var(--flag-border);background:var(--flag-bg);padding:.6rem .8rem;border-radius:.375rem;margin-block-start:.9rem}
+  .cg #cg-panel .warn ul{margin:.25rem 0 0;padding-inline-start:1.25rem}
+  .cg #cg-panel h3{font-size:1rem;margin:1.25rem 0 .25rem}
+  .cg #cg-panel .summary{font-size:1.0625rem;font-weight:600;margin:.25rem 0 .5rem}
+  .cg #cg-panel .warn h3{font-size:.9375rem;margin:.6rem 0 0}
+  .cg #cg-panel .warn h3:first-child{margin-block-start:0}
+  .cg #cg-panel .where{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.875rem}
+  .cg #cg-panel a{color:var(--text);text-decoration:underline;text-underline-offset:2px}
+  .cg #cg-panel a:hover{text-decoration-thickness:2px}
+  .cg #cg-panel ul.plain{margin:.25rem 0 0;padding-inline-start:1.25rem}
+  .cg #cg-panel ul.plain li{margin-block:.15rem;word-break:break-all}
+  .cg #cg-panel .refs{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:.25rem 0 0;padding:0}
+  .cg #cg-panel .refs a,.cg #cg-panel .refs span{display:inline-flex;align-items:center;min-height:44px;padding:0 .6rem;border:1px solid var(--border);border-radius:.5rem}
+  .cg .results .sumline{display:block;font-size:.875rem;color:var(--text)}
+  .cg #cg-panel ul.rels{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.25rem}
+  .cg #cg-panel ul.rels .btn{width:100%;text-align:start;display:flex;flex-wrap:wrap;gap:.25rem .5rem;align-items:baseline}
+  .cg #cg-panel ul.rels .rt{color:var(--text2);font-size:.875rem}
+  .cg #cg-panel ul.rels .brk{color:var(--break);font-weight:700;font-size:.875rem}
+  .cg #cg-panel .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-block-start:.5rem}
+  .cg .legend{display:flex;flex-wrap:wrap;gap:1rem;color:var(--text2);font-size:.9375rem}
+  .cg .legend .sw{display:inline-block;inline-size:2rem;block-size:0;vertical-align:middle;margin-inline-end:.35rem;border-block-start:3px solid var(--out)}
+  .cg .legend .sw.in{border-block-start:3px dashed var(--in)}
+  .cg .legend .sw.br{border-block-start:3px solid var(--break)}
+
+  .cg .views{display:flex;flex-wrap:wrap;gap:.5rem;padding:0 1rem 1rem}
+  .cg #cg-tip{position:fixed;z-index:20;max-width:22rem;padding:.5rem .75rem;border-radius:.5rem;background:var(--text);color:var(--bg);font-size:.9375rem;line-height:1.4;pointer-events:auto}
+  .cg .fwnote{color:var(--text2);max-width:70ch;margin:0 0 .75rem}
+  .cg .fam{margin-block-end:1.5rem}
+  .cg .fam > h2{font-size:1.125rem;margin:0 0 .5rem}
+  .cg ul.crits{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem}
+  .cg li.crit{border:1px solid var(--border);border-radius:.5rem;background:var(--surface);padding:.5rem .75rem}
+  .cg li.crit.cg-sel{border:3px solid var(--text)}
+  .cg .critbtn{border:0;background:none;padding:.25rem 0;text-align:start;font-weight:600;min-height:44px}
+  .cg .critbtn:hover{text-decoration:underline}
+  .cg .cid{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .cg .ctl{margin-block-start:.35rem}
+  .cg .ctlname{display:block;font-size:.9375rem;color:var(--text2)}
+  .cg .chips{display:flex;flex-wrap:wrap;gap:.35rem;list-style:none;margin:.25rem 0 0;padding:0}
+  .cg .chips .btn{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.875rem;padding:.25rem .6rem}
+  .cg .chips .role{font-family:system-ui,sans-serif;color:var(--text2)}
+  .cg ol.risklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem;max-width:80ch}
+  .cg ol.risklist > li{border:1px solid var(--border);border-inline-start:6px solid var(--flag-border);border-radius:.5rem;background:var(--surface);padding:.6rem .8rem}
+  .cg ol.risklist > li.k-convention,.cg ol.risklist > li.k-tidy,.cg ol.risklist > li.k-note,.cg ol.risklist > li.k-invariant{border-inline-start-color:var(--border)}
+  .cg .riskhead{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-block-end:.25rem}
+  .cg .riskmeta{display:flex;flex-wrap:wrap;gap:.35rem .75rem;align-items:center;margin-block-start:.35rem;color:var(--text2);font-size:.9375rem}
+  .cg .riskmeta a{color:var(--text)}
+  @media (min-width: 48rem){ .cg ul.crits{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
+  @media (min-width: 64rem){
+    .cg .body{display:grid;grid-template-columns:minmax(0,1fr) 26rem;align-items:start}
+    .cg #cg-panel,.cg #cg-panel:not(.open){display:block;position:sticky;inset-block-start:1rem;inset-inline:auto;max-height:calc(100vh - 2rem);overflow:auto;border-radius:.75rem;box-shadow:none;max-width:70ch;z-index:auto}
+    body.cg.sheet-open .body{padding-block-end:2rem}
+    .cg .back{display:none}
+  }
+  @media (prefers-reduced-motion: reduce){ .cg *{scroll-behavior:auto!important} }
+</style>
+</head>
+<body class="cg">
+<a class="skip" href="#cg-search" id="cg-skip"></a>
+<div class="page">
+  <header class="top">
+    <h1>__TITLE__</h1>
+    <p class="subtitle">__SUBTITLE__</p>
+    <p class="intro" id="cg-intro"></p>
+    <div class="legend" id="cg-legend" aria-hidden="true"></div>
+  </header>
+
+  <nav class="views" id="cg-views" aria-label="" hidden></nav>
+
+  <div class="controls" role="search">
+    <div class="search">
+      <label for="cg-search" id="cg-search-label"></label>
+      <input id="cg-search" type="search" autocomplete="off" aria-describedby="cg-count">
+    </div>
+    <div class="row">
+      <span class="status" id="cg-count" aria-live="polite"></span>
+      <label class="check"><input type="checkbox" id="cg-undescribed"><span id="cg-undescribed-label"></span></label>
+      <label class="check"><input type="checkbox" id="cg-alledges" checked><span id="cg-alledges-label"></span></label>
+      <label class="check" id="cg-sums-wrap" hidden><input type="checkbox" id="cg-sums"><span id="cg-sums-label"></span></label>
+    </div>
+    <ul class="results" id="cg-results" aria-labelledby="cg-search-label"></ul>
+    <div id="cg-mapfilters" class="controls" style="padding:0">
+    <fieldset id="cg-lanes-fs"><legend id="cg-lanes-legend"></legend><div class="row" id="cg-lanechips"></div></fieldset>
+    <fieldset id="cg-rels-fs"><legend id="cg-rels-legend"></legend><div class="row" id="cg-relchips"></div></fieldset>
+    <div class="row">
+      <label class="check" id="cg-group-wrap" hidden><span id="cg-group-label"></span> <select id="cg-group"></select></label>
+      <span id="cg-toggles" class="row"></span>
+      <button type="button" class="btn" id="cg-reset"></button>
+    </div>
+    </div>
+  </div>
+
+  <div class="body">
+    <main id="cg-map" aria-labelledby="cg-map-label">
+      <h2 class="vh" id="cg-map-label"></h2>
+      <svg id="cg-edges" aria-hidden="true" focusable="false"></svg>
+      <div id="cg-lanes"></div>
+      <div id="cg-soc2" hidden></div>
+      <div id="cg-risks" hidden></div>
+    </main>
+    <aside id="cg-panel" aria-labelledby="cg-panel-title" tabindex="-1"></aside>
+  </div>
+</div>
+
+<script id="cg-data" type="application/json">__DATA__</script>
+<script id="cg-curation" type="application/json">__CURATION__</script>
+<script id="cg-layers" type="application/json">__LAYERS__</script>
+<script>
+(() => {
+"use strict";
+// ── Interface text. Add a locale by adding a key; nothing else changes. ──
+// Numbers reach these functions unformatted, so plural rules compare numbers; N() formats them.
+const N = v => fmt.format(v);
+const STRINGS = {
+  en: {
+    skip: "Skip to search",
+    intro: "Lines are the real relations the parser found. Select a file: solid lines lead to what it uses, dashed lines come from what uses it.",
+    legendOut: "uses", legendIn: "used by", legendBreak: "breaks the dependency rule",
+    search: "Find a file", searchPh: "Name or path",
+    count: (d, t) => `${N(d)} of ${N(t)} files described`,
+    matches: (shown, total) => shown < total ? `Showing ${N(shown)} of ${N(total)} matches` : `${N(total)} ${total === 1 ? "match" : "matches"}`,
+    noMatches: "No matches",
+    undescribed: "Only files not described yet", allEdges: "Show every connection",
+    lanes: "Lanes", rels: "Connection types", group: "Group", allGroups: "All groups",
+    breaks: n => `Rule breaks (${N(n)})`, defects: n => `Flagged defects (${N(n)})`, reset: "Reset filters",
+    risky: n => `Has risks (${N(n)})`, untested: n => `No direct tests (${N(n)})`, stale: n => `May be out of date (${N(n)})`,
+    showSums: "Show summaries on cards",
+    map: "Map of files by lane",
+    files: n => `${N(n)} ${n === 1 ? "file" : "files"}`,
+    usedBy: n => `used by ${N(n)}`, uses: n => `uses ${N(n)}`,
+    described: "described", notDescribed: "not described yet",
+    emptyTitle: "Nothing selected",
+    empty: "Select a file to see what it does and highlight its connections.",
+    startWith: "Good places to start, the most depended-on files:",
+    fields: { character: "What it is", what: "What it does", why: "Why it's built this way", ux: "What people notice", when: "When it runs", if_broken: "If it breaks", detect: "How you'd notice", protected: "Protected", cases: "Cases" },
+    gotchas: "Watch out for", flagged: "Flagged",
+    kinds: { risk: "Risks", exception: "Deliberate exceptions", invariant: "Protected", convention: "Relies on convention", tidy: "Tidy-up", note: "Notes" },
+    inCode: "in the code", lineN: n => `line ${n}`, serverOnly: "Server only", license: v => `License: ${v}`,
+    boundary: v => `Reachable by: ${({ public: "anyone", authenticated: "signed-in people", agent: "agents", internal: "internal only" })[v] || v}`,
+    a11yPattern: v => `ARIA pattern: ${v}`, marker: { "SECURITY-EXCEPTION": "Security", "A11Y-EXCEPTION": "Accessibility", "I18N-EXEMPT": "Not translated" },
+    riskCount: n => `${N(n)} ${n === 1 ? "risk" : "risks"}`, staleTag: "may be out of date",
+    staleNote: c => `This file has changed since its description was written${c ? ` (at ${c})` : ""}. Re-read it before relying on the description.`,
+    testsList: n => `Tested by (${N(n)}): test files that import it directly`, noTests: "No test file imports this file directly. It may still be covered through other files.",
+    refs: "References", opensNew: "(opens on the code host)",
+    issue: { bug: "Bug", dead: "Unused code", duplicate: "Duplicated" },
+    notYet: "Not described yet. Its description is written by reading the file.",
+    usesList: n => `Uses (${N(n)})`, usedByList: n => `Used by (${N(n)})`,
+    breakNote: "breaks the rule", clear: "Clear selection", back: "Back to the map",
+    rel: { import: "imports", type_import: "imports types", dynamic_import: "loads on demand", side_effect_import: "runs on import", re_export: "re-exports", calls: "calls", imports_from: "imports from", tests: "tests" },
+    views: "Views", view: { map: "Architecture", soc2: "SOC 2 criteria", risks: "Risks" },
+    soc2Intro: "Criteria first: each criterion lists the controls mapped to it and the files that carry them. Select a criterion or a file for details.",
+    showAllCats: "Show categories not in scope", scope: { in: "in scope", candidate: "candidate scope", out: "not in scope" },
+    critStatus: { mapped: "mapped to code", none: "no control mapped yet", nofiles: "control has no files yet", noncode: "covered outside code" },
+    controls: "Controls", role: { implements: "implements", enforces: "enforces", evidences: "evidences", "depends-on": "depends on" },
+    relType: { subset: "subset of", intersects: "intersects", equal: "equal to", superset: "superset of" },
+    ctlType: "Type", ctlOwner: "Owner", ctlEvidence: "Evidence", draft: "draft", criteria: "Criteria",
+    critNone: "No control is mapped to this criterion yet. It is a gap until a control, in code or outside it, covers it.",
+    critNoFiles: "Its controls are mapped, but no described file carries them yet.",
+    filesCarrying: n => `Files carrying it (${N(n)})`, risksInFiles: n => `${N(n)} ${n === 1 ? "risk" : "risks"} in these files`,
+    sev: { high: "High", medium: "Medium", low: "Low", unset: "Not rated" },
+    risksIntro: "Every risk warning, most severe first. Severities are judgments to confirm, not measurements.",
+    risksSummary: (n, h, m, l) => `${N(n)} ${n === 1 ? "risk" : "risks"}: ${N(h)} high, ${N(m)} medium, ${N(l)} low`,
+    includeOther: "Include exceptions, safeguards, conventions and tidy-ups", noRisks: "No warnings recorded yet.",
+  },
+  es: {
+    skip: "Ir a la búsqueda",
+    intro: "Las líneas son las relaciones reales que encontró el analizador. Selecciona un archivo: las líneas sólidas van a lo que usa; las punteadas vienen de lo que lo usa.",
+    legendOut: "usa", legendIn: "lo usan", legendBreak: "rompe la regla de dependencias",
+    search: "Buscar un archivo", searchPh: "Nombre o ruta",
+    count: (d, t) => `${N(d)} de ${N(t)} archivos descritos`,
+    matches: (shown, total) => shown < total ? `Mostrando ${N(shown)} de ${N(total)} resultados` : `${N(total)} ${total === 1 ? "resultado" : "resultados"}`,
+    noMatches: "Sin resultados",
+    undescribed: "Solo archivos sin describir", allEdges: "Mostrar todas las conexiones",
+    lanes: "Carriles", rels: "Tipos de conexión", group: "Grupo", allGroups: "Todos los grupos",
+    breaks: n => `Rompen la regla (${N(n)})`, defects: n => `Defectos marcados (${N(n)})`, reset: "Restablecer filtros",
+    risky: n => `Con riesgos (${N(n)})`, untested: n => `Sin pruebas directas (${N(n)})`, stale: n => `Quizá desactualizados (${N(n)})`,
+    showSums: "Mostrar resúmenes en las tarjetas",
+    map: "Mapa de archivos por carril",
+    files: n => `${N(n)} ${n === 1 ? "archivo" : "archivos"}`,
+    usedBy: n => `lo usan ${N(n)}`, uses: n => `usa ${N(n)}`,
+    described: "descrito", notDescribed: "sin describir",
+    emptyTitle: "Nada seleccionado",
+    empty: "Selecciona un archivo para ver qué hace y resaltar sus conexiones.",
+    startWith: "Buenos puntos de partida, los archivos de los que más dependen otros:",
+    fields: { character: "Qué es", what: "Qué hace", why: "Por qué está hecho así", ux: "Qué nota la gente", when: "Cuándo se ejecuta", if_broken: "Si falla", detect: "Cómo te enterarías", protected: "Protegido", cases: "Casos" },
+    gotchas: "Cuidado con", flagged: "Marcado",
+    kinds: { risk: "Riesgos", exception: "Excepciones deliberadas", invariant: "Protegido", convention: "Depende de una convención", tidy: "Limpieza", note: "Notas" },
+    inCode: "en el código", lineN: n => `línea ${n}`, serverOnly: "Solo servidor", license: v => `Licencia: ${v}`,
+    boundary: v => `Accesible para: ${({ public: "cualquiera", authenticated: "personas con sesión", agent: "agentes", internal: "solo uso interno" })[v] || v}`,
+    a11yPattern: v => `Patrón ARIA: ${v}`, marker: { "SECURITY-EXCEPTION": "Seguridad", "A11Y-EXCEPTION": "Accesibilidad", "I18N-EXEMPT": "Sin traducir" },
+    riskCount: n => `${N(n)} ${n === 1 ? "riesgo" : "riesgos"}`, staleTag: "quizá desactualizado",
+    staleNote: c => `Este archivo cambió después de escribirse su descripción${c ? ` (en ${c})` : ""}. Reléelo antes de confiar en la descripción.`,
+    testsList: n => `Probado por (${N(n)}): archivos de prueba que lo importan directamente`, noTests: "Ningún archivo de prueba lo importa directamente. Puede estar cubierto a través de otros archivos.",
+    refs: "Referencias", opensNew: "(se abre en el alojamiento del código)",
+    issue: { bug: "Error", dead: "Código sin uso", duplicate: "Duplicado" },
+    notYet: "Sin describir todavía. Su descripción se escribe leyendo el archivo.",
+    usesList: n => `Usa (${N(n)})`, usedByList: n => `Lo usan (${N(n)})`,
+    breakNote: "rompe la regla", clear: "Quitar selección", back: "Volver al mapa",
+    rel: { import: "importa", type_import: "importa tipos", dynamic_import: "carga bajo demanda", side_effect_import: "se ejecuta al importar", re_export: "reexporta", calls: "llama", imports_from: "importa de", tests: "prueba" },
+    views: "Vistas", view: { map: "Arquitectura", soc2: "Criterios SOC 2", risks: "Riesgos" },
+    soc2Intro: "Primero los criterios: cada uno muestra los controles asignados y los archivos que los implementan. Selecciona un criterio o un archivo para ver detalles.",
+    showAllCats: "Mostrar categorías fuera del alcance", scope: { in: "en el alcance", candidate: "alcance candidato", out: "fuera del alcance" },
+    critStatus: { mapped: "asignado a código", none: "sin control asignado", nofiles: "control sin archivos todavía", noncode: "cubierto fuera del código" },
+    controls: "Controles", role: { implements: "implementa", enforces: "hace cumplir", evidences: "evidencia", "depends-on": "depende de" },
+    relType: { subset: "subconjunto de", intersects: "se cruza con", equal: "igual a", superset: "superconjunto de" },
+    ctlType: "Tipo", ctlOwner: "Responsable", ctlEvidence: "Evidencia", draft: "borrador", criteria: "Criterios",
+    critNone: "Ningún control está asignado a este criterio todavía. Es una brecha hasta que un control, en código o fuera de él, lo cubra.",
+    critNoFiles: "Sus controles están asignados, pero ningún archivo descrito los implementa todavía.",
+    filesCarrying: n => `Archivos que lo implementan (${N(n)})`, risksInFiles: n => `${N(n)} ${n === 1 ? "riesgo" : "riesgos"} en estos archivos`,
+    sev: { high: "Alta", medium: "Media", low: "Baja", unset: "Sin calificar" },
+    risksIntro: "Todas las advertencias de riesgo, de mayor a menor gravedad. Las gravedades son juicios por confirmar, no mediciones.",
+    risksSummary: (n, h, m, l) => `${N(n)} ${n === 1 ? "riesgo" : "riesgos"}: ${N(h)} altos, ${N(m)} medios, ${N(l)} bajos`,
+    includeOther: "Incluir excepciones, salvaguardas, convenciones y limpiezas", noRisks: "Todavía no hay advertencias.",
+  },
+};
+const RTL = new Set(["ar", "he", "fa", "ur"]);
+const pickLocale = () => {
+  const asked = new URLSearchParams(location.search).get("lang");
+  const wanted = [asked, ...(navigator.languages || [navigator.language])].filter(Boolean);
+  for (const w of wanted) { const base = String(w).toLowerCase().split("-")[0]; if (STRINGS[base]) return base; }
+  return "en";
+};
+const LOCALE = pickLocale();
+const T = STRINGS[LOCALE];
+document.documentElement.lang = LOCALE;
+document.documentElement.dir = RTL.has(LOCALE) ? "rtl" : "ltr";
+const fmt = new Intl.NumberFormat(LOCALE);
+
+// ── Data ──
+const read = id => JSON.parse(document.getElementById(id).textContent);
+const DATA = read("cg-data"), CUR = read("cg-curation"), LAYERS = read("cg-layers")
+  .map((l, i) => ({ ...l, c: `var(--l${i % 8})` }));
+const byId = Object.fromEntries(DATA.nodes.map(n => [n.id, n]));
+const laneOf = id => LAYERS.find(l => l.id === id) || LAYERS[0];
+const outMap = {}, inMap = {};
+DATA.edges.forEach(e => { (outMap[e.s] ||= []).push(e); (inMap[e.t] ||= []).push(e); });
+const ekey = e => `${e.s}\u0000${e.t}\u0000${e.r}`;
+const BREAKS = new Set((DATA.violations || []).map(ekey));
+const breakNodes = new Set((DATA.violations || []).flatMap(e => [e.s, e.t]));
+// What a file says about itself (in-file metadata, read by the extractor into n.md) wins over curation.
+const MARK_KIND = { CONVENTION: "convention", INVARIANT: "invariant", "SECURITY-EXCEPTION": "exception", "A11Y-EXCEPTION": "exception", "I18N-EXEMPT": "exception" };
+const curMemo = new Map();
+const cur = n => {
+  if (curMemo.has(n.id)) return curMemo.get(n.id);
+  const base = CUR[n.file] || CUR[n.id] || {}, md = n.md;
+  let c = base;
+  if (md) {
+    c = { ...base };
+    if (md.summary) c.summary = md.summary;
+    const inRefs = [...(md.req || []), ...(md.adr || [])];
+    if (inRefs.length) c.refs = [...new Set([...inRefs, ...(base.refs || [])])];
+    if (md.controls && md.controls.length) c.controls = md.controls;
+    if (md.markers && md.markers.length) c.gotchas = [...(Array.isArray(base.gotchas) ? base.gotchas : base.gotchas ? [base.gotchas] : []),
+      ...md.markers.map(m => ({ kind: MARK_KIND[m.marker] || "note", marker: m.marker, text: m.text, where: m.symbol || "", line: m.line, src: "code" }))];
+  }
+  curMemo.set(n.id, c);
+  return c;
+};
+const isDescribed = n => Boolean(cur(n).what);
+const issueOf = n => cur(n).issue || null;
+// Warnings: { kind: risk|convention|tidy, text, where?, line? }; plain strings still work.
+const KIND_ORDER = ["risk", "exception", "invariant", "convention", "tidy", "note"];
+const gotchasOf = n => { const c = cur(n); const g = Array.isArray(c.gotchas) ? c.gotchas : c.gotchas ? [c.gotchas] : c.gotcha ? [c.gotcha] : [];
+  return g.map(x => typeof x === "string" ? { kind: "note", text: x } : { kind: KIND_ORDER.includes(x.kind) ? x.kind : "note", ...x }); };
+const riskCount = n => gotchasOf(n).filter(g => g.kind === "risk").length;
+const isSource = n => n.kind !== "test";
+// Controls: a framework catalog and a control registry ride in the curation's _meta (assemble.mjs --framework/--controls).
+const FW = (CUR._meta && CUR._meta.framework) || null, REG = (CUR._meta && CUR._meta.registry) || null;
+const CTL = (REG && REG.controls) || {};
+const controlsOf = n => Array.isArray(cur(n).controls) ? cur(n).controls : [];
+const SEV_RANK = { high: 3, medium: 2, low: 1 };
+const filesByControl = {};
+DATA.nodes.forEach(n => controlsOf(n).forEach(c => (filesByControl[c.id] ||= []).push({ n, role: c.role })));
+const critMap = {};
+Object.entries(CTL).forEach(([id, c]) => (((c.criteria || {})[FW ? FW.id : ""]) || []).forEach(x => (critMap[x.id] ||= []).push({ id, rel: x.rel })));
+const critById = {};
+(FW ? FW.families : []).forEach(f => f.criteria.forEach(c => { critById[c.id] = { ...c, family: f }; }));
+const isStale = n => Boolean(cur(n).curated_hash && n.hash && cur(n).curated_hash !== n.hash);
+const hasTestData = DATA.nodes.some(n => Array.isArray(n.tests));
+const META = (DATA.meta || {}), REF_URLS = (CUR._meta && CUR._meta.ref_urls) || {};
+const safeUrl = u => /^https:\/\//.test(String(u || "")) ? u : null;
+// Link to a file (and line) on the code host, at the commit the description was written against.
+const codeUrl = (file, line, commit) => {
+  const base = safeUrl(META.repo_url); const at = commit || META.commit;
+  if (!base || !at) return null;
+  return `${base}/blob/${encodeURIComponent(at)}/${file.split("/").map(encodeURIComponent).join("/")}${line ? `#L${Number(line)}` : ""}`;
+};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const relLabel = r => T.rel[r] || r;
+// Where a warning points: its symbol and line, linked to the code at the right commit.
+const locOf = (n, x, c) => {
+  if (!x.where && !x.line) return "";
+  const label = x.where ? `${x.where}${x.line ? `:${x.line}` : ""}` : T.lineN(x.line);
+  const url = codeUrl(n.file, x.line, x.src === "code" ? META.commit : c.curated_commit);
+  return url ? `<a class="where" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}<span class="vh"> ${esc(T.opensNew)}</span></a>` : `<span class="where">${esc(label)}</span>`;
+};
+const srcTag = x => (x.marker && T.marker[x.marker] ? `<span class="tag">${esc(T.marker[x.marker])}</span> ` : "");
+const inCodeTag = x => (x.src === "code" ? ` <span class="tag">${esc(T.inCode)}</span>` : "");
+const $ = id => document.getElementById(id);
+
+// ── Static text ──
+$("cg-skip").textContent = T.skip;
+$("cg-intro").textContent = T.intro;
+$("cg-search-label").textContent = T.search;
+$("cg-search").placeholder = T.searchPh;
+$("cg-undescribed-label").textContent = T.undescribed;
+$("cg-alledges-label").textContent = T.allEdges;
+$("cg-lanes-legend").textContent = T.lanes;
+$("cg-rels-legend").textContent = T.rels;
+$("cg-group-label").textContent = T.group;
+$("cg-reset").textContent = T.reset;
+$("cg-map-label").textContent = T.map;
+$("cg-legend").innerHTML = `<span><span class="sw"></span>${esc(T.legendOut)}</span><span><span class="sw in"></span>${esc(T.legendIn)}</span>` +
+  (BREAKS.size ? `<span><span class="sw br"></span>${esc(T.legendBreak)}</span>` : "");
+
+// ── Theme: follows prefers-color-scheme, or a data-theme="light|dark" set on <html> by the host page ──
+new MutationObserver(() => requestAnimationFrame(drawEdges)).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+// ── Summary on a delayed hover or keyboard focus (WCAG 1.4.13: dismissible with Escape, hoverable, stays until moved away) ──
+const tip = document.createElement("div"); tip.id = "cg-tip"; tip.setAttribute("role", "tooltip"); tip.hidden = true; document.body.appendChild(tip);
+let tipTimer = 0, tipOut = 0;
+function hideTip() { clearTimeout(tipTimer); clearTimeout(tipOut); tip.hidden = true; }
+function leaveTip() { clearTimeout(tipTimer); tipOut = setTimeout(() => { if (!tip.matches(":hover")) hideTip(); }, 200); }
+function armTip(el, n) {
+  const sums = document.getElementById("cg-sums");
+  if (sums && sums.checked) return;
+  clearTimeout(tipTimer); clearTimeout(tipOut);
+  tipTimer = setTimeout(() => {
+    tip.textContent = cur(n).summary; tip.hidden = false;
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    const x = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+    const below = r.bottom + 8 + h < innerHeight;
+    tip.style.left = x + "px"; tip.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + "px";
+  }, 600);
+}
+tip.addEventListener("mouseleave", hideTip);
+
+// ── Lanes and node cards (buttons, so every file is reachable by keyboard) ──
+const nodeEls = {};
+const lanesEl = $("cg-lanes");
+LAYERS.forEach(L => {
+  const ns = DATA.nodes.filter(n => n.layer === L.id).sort((a, b) => b.in - a.in || a.label.localeCompare(b.label));
+  const lane = document.createElement("section");
+  lane.className = "lane"; lane.dataset.layer = L.id; lane.style.setProperty("--lc", L.c);
+  const hid = `cg-lane-${L.id}`;
+  lane.setAttribute("aria-labelledby", hid);
+  lane.innerHTML = `<h2 id="${hid}">${esc(L.id)} · ${esc(L.name)} <span class="status">(${esc(T.files(ns.length))})</span></h2><p class="lane-sub">${esc(L.sub || "")}</p>`;
+  const ul = document.createElement("ul"); ul.className = "nodes";
+  ns.forEach(n => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "node"; b.dataset.id = n.id;
+    const d = isDescribed(n), iss = issueOf(n);
+    b.innerHTML = `<span class="lbl"><span class="mark" aria-hidden="true">${d ? "●" : "○"}</span> ${esc(n.label)}</span>` +
+      `<span class="deg">${esc(T.usedBy(n.in))} · ${esc(T.uses(n.out))}</span>` +
+      `<span class="vh">, ${esc(d ? T.described : T.notDescribed)}</span>` +
+      (cur(n).summary ? `<span class="sum" hidden>${esc(cur(n).summary)}</span>` : "");
+    const tags = [iss && (T.issue[iss] || iss), riskCount(n) && T.riskCount(riskCount(n)),
+      isStale(n) && T.staleTag, breakNodes.has(n.id) && T.breakNote].filter(Boolean);
+    if (tags.length) b.innerHTML += `<span class="tags">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</span>`;
+    b.addEventListener("click", ev => { ev.stopPropagation(); hideTip(); select(n.id, true); });
+    if (cur(n).summary) {
+      const d = document.createElement("span"); d.className = "vh"; d.id = `cg-sum-${Object.keys(nodeEls).length}`; d.textContent = cur(n).summary;
+      li.appendChild(d); b.dataset.desc = d.id; b.setAttribute("aria-describedby", d.id);
+      b.addEventListener("mouseenter", () => armTip(b, n)); b.addEventListener("focus", () => armTip(b, n));
+      b.addEventListener("mouseleave", () => leaveTip()); b.addEventListener("blur", () => hideTip());
+    }
+    li.appendChild(b); ul.appendChild(li); nodeEls[n.id] = b;
+  });
+  lane.appendChild(ul);
+  if (!ns.length) lane.querySelector(".lane-sub").textContent += " " + T.files(0);
+  lanesEl.appendChild(lane);
+});
+
+// ── Edges: drawn on the map, decorative; the panel lists the same relations as text ──
+const svg = $("cg-edges"), NS = "http://www.w3.org/2000/svg";
+const mapEl = $("cg-map");
+let curSel = null;
+const visible = el => el && el.offsetParent !== null;
+function drawEdges() {
+  if (view !== "map") { svg.replaceChildren(); return; }
+  const base = mapEl.getBoundingClientRect();
+  svg.setAttribute("viewBox", `0 0 ${mapEl.scrollWidth} ${mapEl.scrollHeight}`);
+  svg.style.height = mapEl.scrollHeight + "px";
+  const showAll = $("cg-alledges").checked;
+  const frag = document.createDocumentFragment();
+  const box = el => { const r = el.getBoundingClientRect(); return { x: r.left - base.left + r.width / 2, top: r.top - base.top, bot: r.bottom - base.top }; };
+  DATA.edges.forEach(e => {
+    if (!activeRels.has(e.r)) return;
+    const touches = curSel && (e.s === curSel || e.t === curSel);
+    if (!showAll && !touches) return;
+    const a = nodeEls[e.s], b = nodeEls[e.t];
+    if (!visible(a) || !visible(b)) return;
+    const p1 = box(a), p2 = box(b);
+    let y1, y2;
+    if (p2.top >= p1.bot) { y1 = p1.bot; y2 = p2.top; }
+    else if (p1.top >= p2.bot) { y1 = p1.top; y2 = p2.bot; }
+    else { y1 = p1.bot; y2 = p2.bot; }
+    const c = Math.min(Math.max(Math.abs(y2 - y1) * 0.4, 24), 110);
+    const cy1 = y1 <= y2 ? y1 + c : y1 - c, cy2 = y2 >= y1 ? y2 - c : y2 + c;
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", `M ${p1.x} ${y1} C ${p1.x} ${cy1}, ${p2.x} ${cy2}, ${p2.x} ${y2}`);
+    if (BREAKS.has(ekey(e))) p.classList.add("cg-break");
+    if (curSel) p.classList.add(e.s === curSel ? "cg-out" : e.t === curSel ? "cg-in" : "cg-dim");
+    frag.appendChild(p);
+  });
+  svg.replaceChildren(frag);
+}
+let raf = 0;
+const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(drawEdges); };
+new ResizeObserver(redraw).observe(lanesEl);
+window.addEventListener("resize", redraw);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
+
+// ── Selection and the detail panel ──
+const panel = $("cg-panel");
+const smooth = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+function emptyPanel() {
+  const top = [...DATA.nodes].sort((a, b) => b.in - a.in).slice(0, 3);
+  panel.innerHTML = `<h2 id="cg-panel-title">${esc(T.emptyTitle)}</h2><p>${esc(T.empty)}</p>` +
+    (top.length ? `<p>${esc(T.startWith)}</p><ul class="rels">${top.map(n => relItem(n, "")).join("")}</ul>` : "");
+}
+function relItem(o, extra) {
+  return `<li><button type="button" class="btn" data-go="${esc(o.id)}"><span>${esc(o.label)}</span>${extra}</button></li>`;
+}
+const openSheet = on => { panel.classList.toggle("open", on); document.body.classList.toggle("sheet-open", on); };
+function clearSel() {
+  curSel = null;
+  openSheet(false);
+  Object.values(nodeEls).forEach(el => el.classList.remove("cg-sel", "cg-n-out", "cg-n-in", "cg-fade"));
+  emptyPanel(); redraw();
+}
+function select(id, moveFocus) {
+  curSel = id;
+  const n = byId[id];
+  const outs = outMap[id] || [], ins = inMap[id] || [];
+  const nOut = new Set(outs.map(e => e.t)), nIn = new Set(ins.map(e => e.s));
+  Object.entries(nodeEls).forEach(([nid, el]) => {
+    el.classList.remove("cg-sel", "cg-n-out", "cg-n-in", "cg-fade");
+    el.classList.add(nid === id ? "cg-sel" : nOut.has(nid) ? "cg-n-out" : nIn.has(nid) ? "cg-n-in" : "cg-fade");
+  });
+  renderPanel(n, outs, ins);
+  openSheet(true);
+  redraw();
+  if (moveFocus && !matchMedia("(min-width: 64rem)").matches) panel.focus({ preventScroll: true });
+}
+function renderPanel(n, outs, insAll) {
+  let ins = insAll;
+  const c = cur(n), L = laneOf(n.layer);
+  let h = `<div class="actions"><button type="button" class="btn back" data-back="${esc(n.id)}">${esc(T.back)}</button><button type="button" class="btn" data-clear="1">${esc(T.clear)}</button></div>`;
+  h += `<h2 id="cg-panel-title">${esc(n.label)}</h2><p class="file">${esc(n.file)}</p>`;
+  h += `<div class="meta"><span class="badge" style="--lc:${L.c}">${esc(L.id)} · ${esc(L.name)}</span>` +
+    (n.domain ? `<span>${esc(T.group)}: ${esc(n.domain)}</span>` : "") +
+    `<span>${esc(T.usedBy(n.in))} · ${esc(T.uses(n.out))}</span></div>`;
+  if (c.issue) h += `<p><span class="tag">${esc(T.flagged)}: ${esc(T.issue[c.issue] || c.issue)}</span></p>`;
+  if (isStale(n)) h += `<div class="warn">${esc(T.staleNote(c.curated_commit ? String(c.curated_commit).slice(0, 7) : ""))}</div>`;
+  const md = n.md || {};
+  const facts = [md.server_only && T.serverOnly, md.boundary && T.boundary(md.boundary),
+    md.route && Object.entries(md.route).map(([k, v]) => `${k}: ${v}`).join(", "),
+    md.a11y_pattern && T.a11yPattern(md.a11y_pattern), md.license && T.license(md.license)].filter(Boolean);
+  if (facts.length) h += `<p class="file">${facts.map(esc).join(" · ")}</p>`;
+  if (c.summary) h += `<p class="summary">${esc(c.summary)}</p>`;
+  {
+    const g = gotchasOf(n);
+    const warnBlock = kinds => {
+      const items = g.filter(x => kinds.includes(x.kind));
+      if (!items.length) return "";
+      let w = "";
+      for (const k of kinds) {
+        const ks = items.filter(x => x.kind === k); if (!ks.length) continue;
+        w += `<h3>${esc(T.gotchas)}: ${esc(T.kinds[k])}</h3><ul>${ks.map(x => {
+          const loc = locOf(n, x, c);
+          return `<li>${srcTag(x)}${esc(x.text)}${loc ? " " + loc : ""}${inCodeTag(x)}</li>`; }).join("")}</ul>`;
+      }
+      return `<div class="warn">${w}</div>`;
+    };
+    // Risks come before the description; conventions and tidy-ups after it.
+    h += warnBlock(["risk", "exception"]);
+    if (c.what) {
+    h += "<dl>";
+    for (const k of ["character", "what", "why", "ux", "when", "if_broken", "detect", "protected", "cases"]) {
+      const v = c[k];
+      if (!v || (Array.isArray(v) && !v.length)) continue;
+      h += `<dt>${esc(T.fields[k])}</dt><dd>${Array.isArray(v) ? `<ul>${v.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : esc(v)}</dd>`;
+    }
+    h += "</dl>";
+    }
+    h += warnBlock(["invariant", "convention", "tidy", "note"]);
+    if (Array.isArray(c.refs) && c.refs.length) {
+      h += `<h3>${esc(T.refs)}</h3><ul class="refs">${c.refs.map(r => {
+        const u = safeUrl(REF_URLS[r]);
+        return `<li>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(r)}<span class="vh"> ${esc(T.opensNew)}</span></a>` : `<span>${esc(r)}</span>`}</li>`; }).join("")}</ul>`;
+    }
+    if (!c.what) h += `<div class="warn">${esc(T.notYet)}</div>`;
+  }
+  const ctls = controlsOf(n);
+  if (ctls.length) {
+    h += `<h3>${esc(T.controls)}</h3><ul class="plain">${ctls.map(c => { const r = CTL[c.id] || {};
+      const crits = (((r.criteria || {})[FW ? FW.id : ""]) || []).map(x => x.id).join(", ");
+      return `<li><strong>${esc(c.id)}</strong>${r.name ? ` ${esc(r.name)}` : ""}: ${esc(T.role[c.role] || c.role)}${crits ? ` · ${esc(T.criteria)}: ${esc(crits)}` : ""}${r.status === "draft" ? ` <span class="tag">${esc(T.draft)}</span>` : ""}</li>`; }).join("")}</ul>`;
+  }
+  if (hasTestData && isSource(n)) {
+    const tests = n.tests || [];
+    h += tests.length
+      ? `<h3>${esc(T.testsList(tests.length))}</h3><ul class="rels">${tests.map(t => byId[t] ? relItem(byId[t], "") : (() => { const u = codeUrl(t, null, null);
+          return `<li>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}<span class="vh"> ${esc(T.opensNew)}</span></a>` : esc(t)}</li>`; })()).join("")}</ul>`
+      : `<p class="status">${esc(T.noTests)}</p>`;
+  }
+  ins = ins.filter(e => e.r !== "tests");
+  const rel = (e, other) => {
+    const o = byId[other]; if (!o) return "";
+    const brk = BREAKS.has(ekey(e)) ? ` <span class="brk">${esc(T.breakNote)}</span>` : "";
+    return relItem(o, ` <span class="rt">${esc(relLabel(e.r))}</span>${brk}`);
+  };
+  if (outs.length) h += `<h3>${esc(T.usesList(outs.length))}</h3><ul class="rels">${outs.map(e => rel(e, e.t)).join("")}</ul>`;
+  if (ins.length) h += `<h3>${esc(T.usedByList(ins.length))}</h3><ul class="rels">${ins.map(e => rel(e, e.s)).join("")}</ul>`;
+  panel.innerHTML = h;
+}
+panel.addEventListener("click", ev => {
+  const t = ev.target.closest("button"); if (!t) return;
+  if (t.dataset.go) jumpTo(t.dataset.go);
+  else if (t.dataset.clear) clearSel();
+  else if (t.dataset.back) { openSheet(false); const el = nodeEls[t.dataset.back]; if (el) { el.scrollIntoView({ behavior: smooth(), block: "center" }); el.focus({ preventScroll: true }); } }
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !tip.hidden) { hideTip(); return; } if (ev.key === "Escape" && curSel) { const id = curSel; clearSel(); nodeEls[id]?.focus(); } });
+
+function jumpTo(id) {
+  const el = nodeEls[id]; if (!el) return;
+  if (view !== "map") setView("map");
+  if (!visible(el)) { resetFilters(); }
+  Object.values(nodeEls).forEach(e => e.classList.remove("cg-hit"));
+  el.classList.add("cg-hit");
+  select(id, false);
+  el.scrollIntoView({ behavior: smooth(), block: "center" });
+  el.focus({ preventScroll: true });
+}
+
+// ── Search, counts and filters ──
+const searchEl = $("cg-search"), resultsEl = $("cg-results"), countEl = $("cg-count"), undEl = $("cg-undescribed");
+const totalDescribed = DATA.nodes.filter(n => isSource(n) && isDescribed(n)).length;
+const baseCount = () => T.count(totalDescribed, DATA.nodes.filter(isSource).length);
+function runSearch() {
+  const q = searchEl.value.trim().toLowerCase();
+  resultsEl.replaceChildren();
+  if (!q) { countEl.textContent = baseCount(); return; }
+  const hay = n => [n.label, n.file, cur(n).summary || "", ...(cur(n).refs || [])].join("\n").toLowerCase();
+  const all = DATA.nodes.filter(n => hay(n).includes(q))
+    .sort((a, b) => b.in - a.in);
+  const shown = all.slice(0, 40);
+  countEl.textContent = all.length ? T.matches(shown.length, all.length) : T.noMatches;
+  shown.forEach(n => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn";
+    b.innerHTML = `<span aria-hidden="true">${isDescribed(n) ? "●" : "○"}</span> ${esc(n.label)}<span class="vh">, ${esc(isDescribed(n) ? T.described : T.notDescribed)}</span><span class="path">${esc(n.file)}</span>${cur(n).summary ? `<span class="sumline">${esc(cur(n).summary)}</span>` : ""}`;
+    b.onclick = () => jumpTo(n.id);
+    li.appendChild(b); resultsEl.appendChild(li);
+  });
+}
+searchEl.addEventListener("input", runSearch);
+
+const activeLayers = new Set(LAYERS.filter(l => !l.hidden).map(l => l.id));
+const REL_TYPES = [...new Set(DATA.edges.map(e => e.r))];
+const activeRels = new Set(REL_TYPES);
+const groups = [...new Set(DATA.nodes.map(n => n.domain).filter(Boolean))].sort((a, b) => a.localeCompare(b, LOCALE));
+// Optional filter toggles: each appears only when at least one file matches it.
+const TOGGLES = [
+  { key: "breaks", label: T.breaks, test: n => breakNodes.has(n.id), count: BREAKS.size },
+  { key: "defects", label: T.defects, test: n => Boolean(issueOf(n)) },
+  { key: "risky", label: T.risky, test: n => riskCount(n) > 0 },
+  { key: "stale", label: T.stale, test: isStale },
+  ...(hasTestData ? [{ key: "untested", label: T.untested, test: n => isSource(n) && !(n.tests || []).length }] : []),
+].map(t => ({ ...t, on: false, count: t.count ?? DATA.nodes.filter(t.test).length })).filter(t => t.count > 0);
+const toggleBtn = (label, on, cls) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "btn" + (cls ? " " + cls : ""); b.textContent = label;
+  b.setAttribute("aria-pressed", String(on)); return b;
+};
+LAYERS.forEach(L => {
+  const b = toggleBtn(`${L.id} · ${L.name}`, !L.hidden, "lanebtn"); b.style.setProperty("--lc", L.c); b.dataset.layer = L.id;
+  b.onclick = () => { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on)); on ? activeLayers.add(L.id) : activeLayers.delete(L.id); applyFilters(); };
+  $("cg-lanechips").appendChild(b);
+});
+if (REL_TYPES.length > 1) {
+  REL_TYPES.forEach(r => {
+    const b = toggleBtn(relLabel(r), true);
+    b.onclick = () => { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on)); on ? activeRels.add(r) : activeRels.delete(r); applyFilters(); };
+    $("cg-relchips").appendChild(b);
+  });
+} else { $("cg-rels-fs").hidden = true; }
+if (groups.length > 1) {
+  $("cg-group-wrap").hidden = false;
+  const sel = $("cg-group");
+  sel.innerHTML = `<option value="">${esc(T.allGroups)}</option>` + groups.map(g => `<option>${esc(g)}</option>`).join("");
+  sel.onchange = applyFilters;
+}
+TOGGLES.forEach(t => {
+  const b = toggleBtn(t.label(t.count), false); b.dataset.toggle = t.key; t.el = b;
+  b.onclick = () => { t.on = !t.on; b.setAttribute("aria-pressed", String(t.on)); applyFilters(); };
+  $("cg-toggles").appendChild(b);
+});
+const sumsEl = $("cg-sums");
+if (DATA.nodes.some(n => cur(n).summary)) {
+  $("cg-sums-wrap").hidden = false; $("cg-sums-label").textContent = T.showSums;
+  sumsEl.addEventListener("change", () => {
+    hideTip();
+    document.querySelectorAll("#cg-lanes .sum").forEach(el => { el.hidden = !sumsEl.checked; });
+    // With summaries on the cards, the visible text already says it; don't announce it twice.
+    document.querySelectorAll("#cg-lanes .node[data-desc]").forEach(b => sumsEl.checked ? b.removeAttribute("aria-describedby") : b.setAttribute("aria-describedby", b.dataset.desc));
+    redraw();
+  });
+}
+function applyFilters() {
+  const g = $("cg-group").value, und = undEl.checked;
+  Object.entries(nodeEls).forEach(([id, el]) => {
+    const n = byId[id];
+    const show = activeLayers.has(n.layer) && (!g || n.domain === g) && (!und || (isSource(n) && !isDescribed(n))) &&
+      TOGGLES.every(t => !t.on || t.test(n));
+    el.parentElement.hidden = !show;
+  });
+  document.querySelectorAll("#cg-lanes .lane").forEach(lane => {
+    const any = [...lane.querySelectorAll("li")].some(li => !li.hidden);
+    lane.hidden = !activeLayers.has(Number(lane.dataset.layer)) || (!any && lane.querySelectorAll("li").length > 0);
+  });
+  redraw();
+}
+function resetFilters() {
+  activeLayers.clear(); LAYERS.filter(l => !l.hidden).forEach(l => activeLayers.add(l.id)); REL_TYPES.forEach(r => activeRels.add(r));
+  document.querySelectorAll("#cg-lanechips .btn").forEach(b => b.setAttribute("aria-pressed", String(!(LAYERS.find(l => String(l.id) === b.dataset.layer) || {}).hidden)));
+  document.querySelectorAll("#cg-relchips .btn").forEach(b => b.setAttribute("aria-pressed", "true"));
+  $("cg-group").value = ""; undEl.checked = false;
+  TOGGLES.forEach(t => { t.on = false; t.el.setAttribute("aria-pressed", "false"); });
+  applyFilters();
+}
+undEl.addEventListener("change", applyFilters);
+$("cg-alledges").addEventListener("change", redraw);
+$("cg-reset").onclick = resetFilters;
+
+// ── Views: architecture (lanes), SOC 2 criteria, risks ──
+let view = "map", showAllCats = false, includeOther = false;
+const soc2El = $("cg-soc2"), risksEl = $("cg-risks");
+const anyWarnings = DATA.nodes.some(n => gotchasOf(n).length);
+const VIEWS = ["map", ...(FW && REG ? ["soc2"] : []), ...(anyWarnings ? ["risks"] : [])];
+const famKey = f => f.id.startsWith("CC") ? "CC" : f.id;
+const famScope = f => !REG ? "out" : (REG.scope || []).includes(famKey(f)) ? "in" : (REG.candidate || []).includes(famKey(f)) ? "candidate" : "out";
+function critStatus(cid) {
+  const ctls = critMap[cid] || [];
+  if (!ctls.length) return { k: "none", ctls, files: [] };
+  const seen = new Map();
+  ctls.forEach(c => (filesByControl[c.id] || []).forEach(x => seen.set(x.n.id, x.n)));
+  const files = [...seen.values()];
+  const risks = files.reduce((a, n) => a + riskCount(n), 0);
+  if (files.length) return { k: "mapped", ctls, files, risks };
+  return { k: ctls.every(c => (CTL[c.id] || {}).noncode) ? "noncode" : "nofiles", ctls, files, risks: 0 };
+}
+const chip = (n, role) => `<li><button type="button" class="btn" data-file="${esc(n.id)}">${esc(n.label)}${role ? ` <span class="role">${esc(T.role[role] || role)}</span>` : ""}</button></li>`;
+function renderSoc2() {
+  let h = `<h2 class="vh">${esc(T.view.soc2)}</h2><p class="fwnote">${esc(T.soc2Intro)}</p><p class="fwnote">${esc(FW.name)}. ${esc(FW.note || "")}</p>`;
+  if (REG.note) h += `<p class="fwnote">${esc(REG.note)}</p>`;
+  h += `<label class="check"><input type="checkbox" id="cg-allcats"${showAllCats ? " checked" : ""}><span>${esc(T.showAllCats)}</span></label>`;
+  FW.families.forEach(f => {
+    const sc = famScope(f); if (sc === "out" && !showAllCats) return;
+    h += `<section class="fam" aria-labelledby="cg-fam-${esc(f.id)}"><h2 id="cg-fam-${esc(f.id)}">${esc(f.id)} · ${esc(f.name)} <span class="tag">${esc(T.scope[sc])}</span></h2><ul class="crits">`;
+    f.criteria.forEach(c => {
+      const st = critStatus(c.id);
+      h += `<li class="crit" data-crit="${esc(c.id)}"><button type="button" class="btn critbtn" data-crit="${esc(c.id)}"><span class="cid">${esc(c.id)}</span> ${esc(c.name)}</button><div><span class="tag">${esc(T.critStatus[st.k])}</span>${st.risks ? ` <span class="tag">${esc(T.riskCount(st.risks))}</span>` : ""}</div>`;
+      st.ctls.forEach(x => { const r = CTL[x.id] || {}; const fs = filesByControl[x.id] || [];
+        h += `<div class="ctl"><span class="ctlname">${esc(x.id)} · ${esc(r.name || "")}</span>${fs.length ? `<ul class="chips">${fs.map(y => chip(y.n, y.role)).join("")}</ul>` : ""}</div>`; });
+      h += `</li>`;
+    });
+    h += `</ul></section>`;
+  });
+  soc2El.innerHTML = h;
+}
+function renderCritPanel(cid) {
+  const c = critById[cid]; if (!c) return;
+  const st = critStatus(cid);
+  let h = `<div class="actions"><button type="button" class="btn" data-clear="1">${esc(T.clear)}</button></div>`;
+  h += `<h2 id="cg-panel-title"><span class="cid">${esc(c.id)}</span> ${esc(c.name)}</h2><p class="file">${esc(c.family.id)} · ${esc(c.family.name)} · ${esc(T.scope[famScope(c.family)])}</p>`;
+  h += `<p><span class="tag">${esc(T.critStatus[st.k])}</span>${st.risks ? ` <span class="tag">${esc(T.risksInFiles(st.risks))}</span>` : ""}</p>`;
+  if (st.k === "none") h += `<div class="warn">${esc(T.critNone)}</div>`;
+  if (st.k === "nofiles") h += `<div class="warn">${esc(T.critNoFiles)}</div>`;
+  st.ctls.forEach(x => { const r = CTL[x.id] || {}; const fs = filesByControl[x.id] || [];
+    h += `<h3>${esc(x.id)} · ${esc(r.name || "")}${r.status === "draft" ? ` <span class="tag">${esc(T.draft)}</span>` : ""}</h3>`;
+    if (r.statement) h += `<p>${esc(r.statement)}</p>`;
+    h += `<dl>${r.type ? `<dt>${esc(T.ctlType)}</dt><dd>${esc(r.type)}</dd>` : ""}${r.owner ? `<dt>${esc(T.ctlOwner)}</dt><dd>${esc(r.owner)}</dd>` : ""}${r.evidence ? `<dt>${esc(T.ctlEvidence)}</dt><dd>${esc(r.evidence)}</dd>` : ""}<dt>${esc(T.criteria)}</dt><dd>${esc(T.relType[x.rel] || x.rel || "")} ${esc(c.id)}</dd></dl>`;
+    if (fs.length) h += `<h3>${esc(T.filesCarrying(fs.length))}</h3><ul class="rels">${fs.map(y => relItem(y.n, ` <span class="rt">${esc(T.role[y.role] || y.role)}</span>${riskCount(y.n) ? ` <span class="brk">${esc(T.riskCount(riskCount(y.n)))}</span>` : ""}`)).join("")}</ul>`;
+  });
+  panel.innerHTML = h;
+}
+function riskItems() {
+  const out = [];
+  DATA.nodes.forEach(n => gotchasOf(n).forEach(g => { if (g.kind === "risk" || includeOther) out.push({ n, g }); }));
+  const ko = k => KIND_ORDER.indexOf(k);
+  return out.sort((a, b) => ko(a.g.kind) - ko(b.g.kind) || (SEV_RANK[b.g.severity] || 0) - (SEV_RANK[a.g.severity] || 0) || b.n.in - a.n.in);
+}
+function renderRisks() {
+  const items = riskItems();
+  const risks = items.filter(x => x.g.kind === "risk"), cnt = s => risks.filter(x => x.g.severity === s).length;
+  let h = `<h2 class="vh">${esc(T.view.risks)}</h2><p class="fwnote">${esc(T.risksIntro)}</p>`;
+  h += `<p><strong>${esc(T.risksSummary(risks.length, cnt("high"), cnt("medium"), cnt("low")))}</strong></p>`;
+  h += `<label class="check"><input type="checkbox" id="cg-incother"${includeOther ? " checked" : ""}><span>${esc(T.includeOther)}</span></label>`;
+  if (!items.length) { risksEl.innerHTML = h + `<p>${esc(T.noRisks)}</p>`; return; }
+  h += `<ol class="risklist">${items.map(({ n, g }) => {
+    const c = cur(n);
+    const sev = g.kind === "risk" ? `<span class="tag">${esc(T.sev[g.severity] || T.sev.unset)}</span>` : `<span class="tag">${esc(T.kinds[g.kind])}</span>`;
+    const ctl = controlsOf(n).map(x => x.id).join(", ");
+    return `<li class="k-${esc(g.kind)}"><div class="riskhead">${sev}${srcTag(g)}${inCodeTag(g)}</div><div>${esc(g.text)}</div><div class="riskmeta"><button type="button" class="btn" data-file="${esc(n.id)}">${esc(n.label)}</button>${locOf(n, g, c)}${ctl ? `<span>${esc(T.controls)}: ${esc(ctl)}</span>` : ""}</div></li>`; }).join("")}</ol>`;
+  risksEl.innerHTML = h;
+}
+function setView(v, fromHash) {
+  if (!VIEWS.includes(v)) v = "map";
+  view = v; hideTip();
+  $("cg-lanes").hidden = v !== "map"; soc2El.hidden = v !== "soc2"; risksEl.hidden = v !== "risks";
+  $("cg-mapfilters").hidden = v !== "map"; $("cg-legend").hidden = v !== "map"; $("cg-intro").hidden = v !== "map";
+  document.querySelectorAll("#cg-views .btn").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+  if (v === "soc2") renderSoc2();
+  if (v === "risks") renderRisks();
+  $("cg-map-label").textContent = v === "map" ? T.map : T.view[v];
+  if (!fromHash) { const want = v === "map" ? "" : "#" + v; try { if (location.hash !== want) history.replaceState(null, "", want || location.pathname + location.search); } catch { /* sandboxed: the view still switches */ } }
+  redraw();
+}
+if (VIEWS.length > 1) {
+  const nav = $("cg-views"); nav.hidden = false; nav.setAttribute("aria-label", T.views);
+  VIEWS.forEach(v => { const b = toggleBtn(T.view[v], v === "map"); b.dataset.view = v; b.onclick = () => setView(v); nav.appendChild(b); });
+}
+// Clicks inside the alternate views: a file chip selects the file; a criterion selects the criterion.
+[soc2El, risksEl].forEach(el => el.addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.file) { select(b.dataset.file, true); return; }
+  if (b.dataset.crit) {
+    curSel = null; soc2El.querySelectorAll("li.crit").forEach(li => li.classList.toggle("cg-sel", li.dataset.crit === b.dataset.crit));
+    renderCritPanel(b.dataset.crit); openSheet(true);
+    if (!matchMedia("(min-width: 64rem)").matches) panel.focus({ preventScroll: true });
+  }
+}));
+soc2El.addEventListener("change", ev => { if (ev.target.id === "cg-allcats") { showAllCats = ev.target.checked; renderSoc2(); $("cg-allcats").focus(); } });
+risksEl.addEventListener("change", ev => { if (ev.target.id === "cg-incother") { includeOther = ev.target.checked; renderRisks(); $("cg-incother").focus(); } });
+window.addEventListener("hashchange", () => setView(location.hash.slice(1), true));
+
+countEl.textContent = baseCount();
+emptyPanel();
+applyFilters();
+setView(location.hash.slice(1), true);
+})();
+</script>
+</body>
+</html>

@@ -43,5 +43,19 @@
   },
   "curation": "code-graph/curation.json",
   "framework": "tsc2017",
-  "controls": "code-graph/controls.json"
+  "controls": "code-graph/controls.json",
+  "metadata": {
+    "files": [
+      "*.ts"
+    ],
+    "scope": "^src/",
+    "licenses": [
+      "MIT"
+    ],
+    "entries": "^src/routes/",
+    "require": [
+      "spdx",
+      "boundary"
+    ]
+  }
 }

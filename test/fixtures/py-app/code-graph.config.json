@@ -1,0 +1,16 @@
+{
+  "title": "Bookshelf: Python extractor fixture",
+  "extract": {
+    "language": "python",
+    "seeds": ["src"],
+    "tests": "(^|/)test_[^/]*\\.py$"
+  },
+  "arrange": {
+    "lanes": [
+      { "name": "Package", "sub": "the public surface", "match": ["/__init__\\.py$"] },
+      { "name": "Features", "sub": "catalog, search and pricing", "match": ["^src/shelf/[^/]+\\.py$"] },
+      { "name": "Storage", "sub": "the database", "match": ["^src/shelf/storage/"] }
+    ],
+    "rule": "down"
+  }
+}

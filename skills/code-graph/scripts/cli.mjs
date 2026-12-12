@@ -57,13 +57,24 @@ const files = { raw: path.join(out, "ast-raw.json"), structure: path.join(out, "
 const run = (script, argv) => execFileSync(process.execPath, [path.join(here, script), ...argv], { stdio: "inherit" });
 const step = (name) => process.stdout.write(`\n— ${name}\n`);
 
+// extract.language picks the extractor: "typescript" (default) or "python".
 function extract() {
   step("extract");
   const x = config.extract ?? {};
-  run("extract-ts.mjs", [repo, files.raw,
+  const common = [repo, files.raw,
     ...(x.seeds?.length ? ["--seeds", x.seeds.join(",")] : []),
     ...(x.exclude ? ["--exclude", x.exclude] : []),
-    ...(x.tests ? ["--tests", x.tests] : [])]);
+    ...(x.tests ? ["--tests", x.tests] : [])];
+  const language = x.language ?? "typescript";
+  if (language === "python") {
+    const python = process.env.PYTHON ?? "python3";
+    execFileSync(python, [path.join(here, "extract-py.py"), ...common,
+      ...(x.roots?.length ? ["--roots", x.roots.join(",")] : [])], { stdio: "inherit" });
+  } else if (language === "typescript") run("extract-ts.mjs", common);
+  else {
+    console.error(`extract.language must be "typescript" or "python", not "${language}"`);
+    process.exit(2);
+  }
 }
 function arrange() {
   step("arrange");

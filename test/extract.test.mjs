@@ -62,3 +62,27 @@ test("keeps files whose names have non-ASCII characters", async () => {
   assert.deepEqual(g.nodes.map((n) => n.id).sort(), ["src/b.ts", "src/café.ts"]);
   assert.ok(g.edges.some((e) => e.source === "src/b.ts" && e.target === "src/café.ts"));
 });
+
+test("a project whose typescript package has no compiler API (TypeScript 7) is read with the next compiler", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const { tmp, script } = await import("./helpers.mjs");
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, "src"));
+  fs.writeFileSync(path.join(dir, "src/a.ts"), 'import { b } from "./b";\nexport const a = b;\n');
+  fs.writeFileSync(path.join(dir, "src/b.ts"), "export const b = 1;\n");
+  fs.writeFileSync(path.join(dir, "package.json"), "{}\n");
+  // The native package's shape: a version and no createSourceFile or sys.
+  fs.mkdirSync(path.join(dir, "node_modules/typescript"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "node_modules/typescript/package.json"), '{"name":"typescript","version":"7.0.2","main":"index.js"}\n');
+  fs.writeFileSync(path.join(dir, "node_modules/typescript/index.js"), 'module.exports = { version: "7.0.2" };\n');
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  execFileSync("git", ["add", "src", "package.json"], { cwd: dir });
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "fixture"], { cwd: dir });
+  const out = path.join(tmp(), "raw.json");
+  script("extract-ts.mjs", [dir, out, "--seeds", "src"]);
+  const raw = JSON.parse(fs.readFileSync(out, "utf8"));
+  assert.match(raw.meta.extractor, /^typescript 5\./);
+  assert.deepEqual(raw.edges.map((e) => `${e.source}->${e.target}`), ["src/a.ts->src/b.ts"]);
+});

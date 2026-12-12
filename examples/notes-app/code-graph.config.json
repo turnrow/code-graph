@@ -1,0 +1,47 @@
+{
+  "title": "Notes app: example code graph",
+  "subtitle": "A tiny notes service used to show what the code graph does. Signed-in people keep notes in a workspace; anyone holding a share link can read one note. Every read is scoped to a workspace except the share lookup, which is marked as a deliberate exception.",
+  "extract": {
+    "seeds": [
+      "src"
+    ],
+    "exclude": "\\.test\\.ts$",
+    "tests": "\\.test\\.ts$"
+  },
+  "arrange": {
+    "lanes": [
+      {
+        "name": "Shared",
+        "sub": "storage, sessions and logging, used everywhere",
+        "exempt": true,
+        "match": [
+          "^src/lib/"
+        ]
+      },
+      {
+        "name": "Entry points",
+        "sub": "what a request reaches first",
+        "match": [
+          "^src/routes/"
+        ]
+      },
+      {
+        "name": "Features",
+        "sub": "notes and sharing",
+        "match": [
+          "^src/features/"
+        ]
+      }
+    ],
+    "rule": "down",
+    "groups": {
+      "aliases": {
+        "lib": "shared",
+        "routes": "api"
+      }
+    }
+  },
+  "curation": "code-graph/curation.json",
+  "framework": "tsc2017",
+  "controls": "code-graph/controls.json"
+}

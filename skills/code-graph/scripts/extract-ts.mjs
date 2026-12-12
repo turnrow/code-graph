@@ -48,8 +48,10 @@ const testsRe = flag("--tests") ? new RegExp(flag("--tests")) : null;
 if (out.startsWith(repo + path.sep)) throw new Error("outFile must be OUTSIDE the graphed repo");
 
 const SRC = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
-const tracked = execFileSync("git", ["-C", repo, "ls-files"], { encoding: "utf8", maxBuffer: 1 << 28 })
-  .split("\n").filter(Boolean);
+// -z: raw paths. Without it git quotes names with non-ASCII characters ("caf\303\251.ts")
+// and those files silently drop out of the graph.
+const tracked = execFileSync("git", ["-C", repo, "ls-files", "-z"], { encoding: "utf8", maxBuffer: 1 << 28 })
+  .split("\0").filter(Boolean);
 const inSeed = (f) => seeds.length === 0 || seeds.some((s) => f === s || f.startsWith(s.replace(/\/$/, "") + "/"));
 const files = tracked.filter((f) => SRC.test(f) && !f.endsWith(".d.ts") && inSeed(f) && !(exclude && exclude.test(f)));
 const fileSet = new Set(files);
@@ -62,9 +64,9 @@ const host = ts.createCompilerHost(options);
 const cache = ts.createModuleResolutionCache(repo, (x) => x, options);
 
 const nodes = [], edges = [], external = {}, unresolved = [], dynamic = [], outOfScope = {};
-const git = (...a) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8", maxBuffer: 1 << 28 });
+const git = (...a) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
 // Blob hash per tracked file: changes exactly when the file's content changes.
-const blob = Object.fromEntries(git("ls-files", "-s").split("\n").filter(Boolean)
+const blob = Object.fromEntries(git("ls-files", "-s", "-z").split("\0").filter(Boolean)
   .map((l) => { const [meta, file] = l.split("\t"); return [file, meta.split(" ")[1]]; }));
 const rel = (abs) => path.relative(repo, abs).split(path.sep).join("/");
 
@@ -242,7 +244,9 @@ try {
     .replace(/^git@([^:]+):/, "https://$1/").replace(/^(https?:\/\/)[^@/]+@/, "$1").replace(/\.git$/, "");
 } catch { /* no remote */ }
 fs.writeFileSync(out, JSON.stringify({
-  meta: { extractor: "typescript " + ts.version, repo: path.basename(repo), repo_url: repoUrl, commit: head, seeds,
+  // repo_prefix: where the graphed folder sits inside its git repository ("" at the root),
+  // so links to the code host point at the right path.
+  meta: { extractor: "typescript " + ts.version, repo: path.basename(repo), repo_url: repoUrl, repo_prefix: git("rev-parse", "--show-prefix").trim(), commit: head, seeds,
     exclude: exclude?.source ?? null, tests: testsRe?.source ?? null, granularity: "file" },
   nodes, edges,
   diagnostics: { external_packages: external, unresolved, dynamic_unresolvable: dynamic, out_of_scope_targets: outOfScope },

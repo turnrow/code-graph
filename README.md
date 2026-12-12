@@ -1,101 +1,81 @@
-# code-graph
+# Turnrow code graph
 
-A Claude skill for building a **hybrid code graph**: structure
-(who calls whom, how many depend on what) comes from the AST automatically and
-reliably; meaning (why something exists, what breaks if it fails, what race
-condition it hides) is read and written by a human. The skill does both halves
-and keeps them separate — it never lets one pass for the other.
+A code graph you can trust: the TypeScript compiler maps the structure of a codebase, people and agents who have read each file write down what it means, and the result opens as one accessible web page. It shows how the code is arranged, what is risky and where exactly, which rules the code relies on, and, if you track them, which SOC 2 controls each file carries.
 
-## Why
+![The architecture view of the example notes app: files in three lanes, one selected, its risks and deliberate exception listed beside it](docs/images/architecture-light.png)
 
-A structure-only graph can consume **more** context than having no
-graph at all: a node with 60 edges and no description forces opening 60 files
-to understand it. Measured on real code, a curated graph uses ~1,000
-tokens/query versus ~10,000 uncurated — 10x. What saves context isn't
-the graph itself, it's the semantic density of its nodes.
+## Why curate instead of generate
 
-Hence the rule that governs the whole skill: **never derive a description
-from the symbol's name**. If the file hasn't been read, the node stays
-undescribed. No exceptions.
+A graph of imports alone often costs more to use than no graph at all: a file with 60 connections and no description sends you to open 60 files. A described file answers in three lines. Measured on real code, a curated graph used about a tenth of the context per question that an uncurated one did ([the original research](https://doi.org/10.5281/zenodo.21498564)).
 
-## What it does
+So the rule that runs through everything here: **structure is extracted, meaning is read.** Scripts extract imports, tests, file hashes and the facts a file states about itself. They never write a description. A file nobody has read stays undescribed and is shown that way.
 
-| The script does it | The agent does it by reading | The human decides it |
-|---|---|---|
-| Extract AST | Read each file | Scope: what's in |
-| Compute impact | Write `what`/`why`/`ux` | What criterion groups things |
-| Detect orphans | Detect duplication | Whether there's a dependency rule |
-| Generate the viewer | Flag defects | Validate it isn't lying |
+## What you get
 
-The result is a self-contained HTML viewer: node cards with
-`character`/`what`/`why`/`ux`/`when`/`if_broken`, grouped into lanes according to
-the project's real organization criterion (it doesn't assume dependency layers
-— it can be Atomic Design, feature-sliced, by domain, whatever fits),
-with blast-radius computed over the full graph.
+- **Architecture view.** Files in lanes you define (shared code, entry points, features…), with every import drawn, imports that break your dependency rule marked, and filters for risks, missing tests and stale descriptions.
+- **Risks view.** Every risk, most severe first, each linked to the exact line in your code host.
+- **SOC 2 criteria view.** The criteria first, each with the controls you map to it and the files that carry them; criteria with no control show up as gaps. Optional: it needs a control registry you write.
+- **Descriptions that notice when they go stale.** Each description records the file's hash; when the file changes, the viewer and the check say so.
+- **In-file metadata.** Files can state facts about themselves (a summary, requirements, controls, `INVARIANT` and `CONVENTION` markers, deliberate `SECURITY-EXCEPTION`s). The extractor reads them, so their line numbers never drift. See [in-file metadata](skills/code-graph/references/in-file-metadata.md).
+- **A check for CI.** `check` fails when a warning no longer points at its code, a risk has no severity, a control isn't in your registry, or (with `--strict`) a description is stale.
 
-## The 8 steps
+The viewer meets WCAG 2.2 AAA in light and dark themes, works on a phone first, and its interface text is localizable (English and Spanish today). CI tests every view in both themes at desktop and phone width.
 
-1. **Plan** with the human — scope, grouping, dependency rule
-   (optional), cross-cutting, noise to exclude, and subsystem introduction.
-2. **Confirm the mode** — `code` (there's an AST: the bundled TypeScript-compiler extractor for TS/JS, graphify for other languages) or `docs` (corpus
-   without code: Markdown, registry JSON, PDF).
-3. **Configure and extract** — run `build.py --extract`.
-4. **Curate the groups** — assign `layer` to each file, fast, before the
-   meaning.
-5. **Curate the meaning** — the bulk of it: read every file whole and write
-   its fields. Validated in batches of 15-20 files.
-6. **Flag defects** — `bug` / `dead` / `duplicate`, by hand, never by
-   keyword.
-7. **Verify** — the data (orphaned curation, coverage, violations) and what's
-   SEEN (nothing hardcoded, complete lanes, scoped CSS).
-8. **Maintain** — when closing the session, re-verify the code didn't move
-   under already-curated nodes.
+| Risks, on a phone | SOC 2 criteria, dark theme |
+| --- | --- |
+| ![The risks view on a phone in the dark theme, a file's risks in a bottom sheet](docs/images/risks-phone-dark.png) | ![The SOC 2 criteria view in the dark theme, criterion CC6.1 selected with its two controls and four files](docs/images/soc2-dark.png) |
 
-Each step exists because a real error motivated it — the full list is in
-`SKILL.md`, "Errors this skill exists to prevent" section.
+## Try it on the example
 
-## `docs` mode
+Requires Node.js 22 or later, git, and Chrome only for the viewer tests.
 
-The principle (automatable structure + hand-read meaning) is
-agnostic to the product type. For corpora without source code (a
-research folder, a citation registry), `build.py` extracts nodes from Markdown,
-registry JSON, or PDFs, and edges only from already explicitly
-written references — never inferred by semantic similarity.
-
-## What it does NOT cover
-
-- Entire repos (proven on subsystems of up to ~900 nodes out of 3,500).
-- Automatically keeping the graph alive: structure regenerates, but
-  curation has to be reviewed by hand when the code changes.
-- Dynamic imports (`require(variable)`, runtime `import()`).
-- Relations inferred by meaning, in any mode — if the relation
-  isn't written, it isn't drawn.
-
-## Structure
-
-```
-skills/code-graph/
-  SKILL.md                    # the complete instructions, step by step
-  references/
-    planning.md                # detail for Step 1 (planning)
-    curation.md                 # detail for Step 5 (meaning curation)
-  scripts/
-    build.py                    # extraction + graph build
-    viewer-template.html        # self-contained HTML viewer template
+```sh
+git clone https://github.com/turnrow/code-graph && cd code-graph
+npm ci
+npm run example        # prints the path of the built viewer; open it in a browser
+npm run example:check  # checks the example's descriptions against its code
 ```
 
-## Usage
+The example is a deliberately small notes service in [examples/notes-app](examples/notes-app): three lanes, two tests, a path alias, one import that breaks the rule, five described files with real risks in them, and four example controls.
 
-This directory is a [Claude Code skill](https://docs.claude.com/claude-code/skills).
-Place it in `~/.claude/skills/code-graph/` (or the project's skills
-directory) and it activates when the task matches its description — understanding
-a subsystem you didn't write, mapping before refactoring, or asking for it
-explicitly ("code graph", "map the subsystem").
+## Use it with Claude
 
-## Research paper
+Add it as a Claude Code plugin:
 
-The methodology behind the 8 steps — each one derived from a real failure
-observed while building this skill, and corroborated against 160 literature
-sources — is written up as a paper: *"Curación Verificable de Grafos de
-Código Híbridos: una Metodología de Ocho Pasos Derivada de un Caso Real y
-Corroborada por Literatura"* (DOI: [10.5281/zenodo.21498564](https://doi.org/10.5281/zenodo.21498564)).
+```text
+/plugin marketplace add turnrow/code-graph
+/plugin install turnrow-code-graph@turnrow-code-graph
+```
+
+Then ask for it: "build a code graph of the billing module", "map this subsystem before I refactor it". The skill works through eight steps with you: plan the scope and lanes together, extract, arrange, describe the files in batches you review, flag defects, verify what's on screen, and keep it current. [SKILL.md](skills/code-graph/SKILL.md) has the steps and the mistakes each one exists to prevent.
+
+## Use the scripts directly
+
+Put a `code-graph.config.json` at the root of the repository you want to graph (start from [the example's](examples/notes-app/code-graph.config.json)), then:
+
+```sh
+node path/to/code-graph/skills/code-graph/scripts/cli.mjs build --config code-graph.config.json
+node path/to/code-graph/skills/code-graph/scripts/cli.mjs check --config code-graph.config.json --strict
+```
+
+Outputs go outside the graphed repository, to `--out` or a temp folder. The config's fields are described in [Step 3](skills/code-graph/references/step-3-arrange.md#the-config-file-and-cli-typescript-and-javascript); the description fields in [Step 5](skills/code-graph/references/step-5-curation.md). TypeScript and JavaScript are extracted with the TypeScript compiler; other languages and document collections go through the older `build.py` path described in [Step 2](skills/code-graph/references/step-2-extract.md) and [docs mode](skills/code-graph/references/docs-mode.md).
+
+## About the SOC 2 view
+
+It organizes evidence; it is not compliance advice and doesn't make anything compliant. The criteria list in [frameworks/tsc2017.json](skills/code-graph/frameworks/tsc2017.json) uses short plain-language names of our own, not the AICPA's wording. Which controls you have and what they map to is yours to decide, ideally with your auditor.
+
+## Development
+
+```sh
+npm ci
+npm test              # extractor, layout, check and assembly, against the example
+npm run test:viewer   # the built viewer in Chrome: axe at WCAG 2.2 AAA, every view, both themes, desktop and phone
+```
+
+Set `CHROME_PATH` if Chrome isn't in a usual place. `npm run test:viewer -- --screenshots <dir>` saves what it saw.
+
+## Credits and license
+
+This is a fork of [code-graph](https://github.com/jsnavarroc/code-graph) by Johan Sebastian Navarro Cano, whose method and eight steps are written up in *Curación Verificable de Grafos de Código Híbridos* ([10.5281/zenodo.21498564](https://doi.org/10.5281/zenodo.21498564)). Turnrow Solutions Group replaced its extractor with the TypeScript compiler and added the config-driven layout, the rebuilt viewer, the risk and SOC 2 views, in-file metadata, the check and the tests.
+
+MIT licensed; see [LICENSE](LICENSE). Provided as is. Issues and pull requests are welcome, but a response isn't promised.

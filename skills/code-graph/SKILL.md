@@ -38,8 +38,9 @@ time of reading 40 files. There's no shortcut by volume: if the number of
 uncurated nodes tempts you to automate the content, that's a signal that
 more curation time is needed, not a tool to replace it.
 
-Python (`build.py`) ONLY touches structure: extracting, computing degrees, detecting
-orphans, rendering. It must never write the CONTENT of `what`/`why`/
+Scripts (`scripts/cli.mjs` and the steps it runs, or `build.py` in docs mode) ONLY
+touch structure: extracting, arranging, computing degrees, detecting orphans,
+checking, rendering. It must never write the CONTENT of `what`/`why`/
 `character`/`gotchas` - that comes exclusively from a human (or the
 agent, actually reading and with the human validating) writing each field.
 </CRITICAL>
@@ -54,10 +55,14 @@ Create a todo for each step. Each step below is a summary; the linked file has t
 full procedure, the `<CRITICAL>` details, and the real-use lessons. Read the
 step's file when you reach it — one level deep, so it loads complete.
 
-**The AST runs ONCE (Step 2), to map the skeleton. Everything after — arranging,
-curating, assembling, updating — is by hand. There is no build tool driving the
-graph; a leftover `build.py` in an old graph folder is scaffolding, not the
-motor.** If the graph already exists and you only need to catch it up to code or
+**Scripts do the structure; people and agents do the meaning.** For TypeScript and
+JavaScript, `scripts/cli.mjs` runs the structure steps from a
+`code-graph.config.json` at the repo root: `build` extracts, arranges by the
+config's lanes and assembles the viewer; `check` verifies the curation against the
+code (locations, severities, controls, staleness). Writing that config is Step 1's
+decisions made concrete, with the human. Nothing in the CLI writes curation, and
+outputs always go outside the graphed repo. `build.py` remains the extractor for
+docs mode and, through graphify, for other languages. If the graph already exists and you only need to catch it up to code or
 curation changes, don't run these 8 steps — see
 **[updating-an-existing-graph.md](references/updating-an-existing-graph.md)**.
 

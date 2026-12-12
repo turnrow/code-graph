@@ -82,8 +82,9 @@
   .cg #cg-edges path.cg-break{stroke:var(--break);opacity:.9;stroke-width:2}
   .cg #cg-edges path.cg-dim{opacity:.04}
   .cg .lane{position:relative;margin-block-end:1.5rem;padding-inline-start:.75rem;border-inline-start:6px solid var(--lc)}
-  .cg .lane h2{font-size:1.125rem;margin:0}
-  .cg .lane .lane-sub{color:var(--text2);margin:0 0 .5rem;max-width:70ch}
+  /* Lane text sits above the connection lines (positioned, opaque, sized to the text), so lines never cross it. */
+  .cg .lane h2{font-size:1.125rem;margin:0;position:relative;background:var(--bg);width:fit-content;max-width:100%}
+  .cg .lane .lane-sub{color:var(--text2);margin:0 0 .5rem;max-width:min(70ch,100%);position:relative;background:var(--bg);width:fit-content}
   .cg .nodes{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:0;padding:0}
   .cg .node{position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:44px;max-width:22rem;padding:.4rem .7rem;border:1px solid var(--border);border-radius:.5rem;background:var(--surface);text-align:start;cursor:pointer}
   .cg .node:hover{background:var(--surface2)}
@@ -104,7 +105,7 @@
   .cg #cg-panel{background:var(--surface);border:1px solid var(--border);padding:1rem;position:fixed;inset-inline:0;inset-block-end:0;max-height:70vh;overflow:auto;border-radius:.75rem .75rem 0 0;z-index:5;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
   .cg #cg-panel:not(.open){display:none}
   body.cg.sheet-open .body{padding-block-end:72vh}
-  .cg #cg-panel h2{font-size:1.25rem;margin:.25rem 0;word-break:break-all}
+  .cg #cg-panel h2{font-size:1.25rem;margin:.25rem 0;overflow-wrap:anywhere}
   .cg #cg-panel .file{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.875rem;color:var(--text2);word-break:break-all;margin:0 0 .5rem}
   .cg #cg-panel .meta{display:flex;flex-wrap:wrap;gap:.5rem;margin:.25rem 0 .75rem;color:var(--text2)}
   .cg #cg-panel .badge{border-inline-start:6px solid var(--lc);padding-inline-start:.5rem;color:var(--text);font-weight:600}
@@ -121,7 +122,7 @@
   .cg #cg-panel a{color:var(--text);text-decoration:underline;text-underline-offset:2px}
   .cg #cg-panel a:hover{text-decoration-thickness:2px}
   .cg #cg-panel ul.plain{margin:.25rem 0 0;padding-inline-start:1.25rem}
-  .cg #cg-panel ul.plain li{margin-block:.15rem;word-break:break-all}
+  .cg #cg-panel ul.plain li{margin-block:.15rem;overflow-wrap:anywhere}
   .cg #cg-panel .refs{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:.25rem 0 0;padding:0}
   .cg #cg-panel .refs a,.cg #cg-panel .refs span{display:inline-flex;align-items:center;min-height:44px;padding:0 .6rem;border:1px solid var(--border);border-radius:.5rem}
   .cg .results .sumline{display:block;font-size:.875rem;color:var(--text)}
@@ -258,7 +259,7 @@ const STRINGS = {
     issue: { bug: "Bug", dead: "Unused code", duplicate: "Duplicated" },
     notYet: "Not described yet. Its description is written by reading the file.",
     usesList: n => `Uses (${N(n)})`, usedByList: n => `Used by (${N(n)})`,
-    breakNote: "breaks the rule", clear: "Clear selection", back: "Back to the map",
+    breakNote: "breaks the rule", clear: "Clear selection", back: "Back to the map", backList: "Back to the list",
     rel: { import: "imports", type_import: "imports types", dynamic_import: "loads on demand", side_effect_import: "runs on import", re_export: "re-exports", calls: "calls", imports_from: "imports from", tests: "tests" },
     views: "Views", view: { map: "Architecture", soc2: "SOC 2 criteria", risks: "Risks" },
     soc2Intro: "Criteria first: each criterion lists the controls mapped to it and the files that carry them. Select a criterion or a file for details.",
@@ -308,7 +309,7 @@ const STRINGS = {
     issue: { bug: "Error", dead: "Código sin uso", duplicate: "Duplicado" },
     notYet: "Sin describir todavía. Su descripción se escribe leyendo el archivo.",
     usesList: n => `Usa (${N(n)})`, usedByList: n => `Lo usan (${N(n)})`,
-    breakNote: "rompe la regla", clear: "Quitar selección", back: "Volver al mapa",
+    breakNote: "rompe la regla", clear: "Quitar selección", back: "Volver al mapa", backList: "Volver a la lista",
     rel: { import: "importa", type_import: "importa tipos", dynamic_import: "carga bajo demanda", side_effect_import: "se ejecuta al importar", re_export: "reexporta", calls: "llama", imports_from: "importa de", tests: "prueba" },
     views: "Vistas", view: { map: "Arquitectura", soc2: "Criterios SOC 2", risks: "Riesgos" },
     soc2Intro: "Primero los criterios: cada uno muestra los controles asignados y los archivos que los implementan. Selecciona un criterio o un archivo para ver detalles.",
@@ -396,7 +397,7 @@ const safeUrl = u => /^https:\/\//.test(String(u || "")) ? u : null;
 const codeUrl = (file, line, commit) => {
   const base = safeUrl(META.repo_url); const at = commit || META.commit;
   if (!base || !at) return null;
-  return `${base}/blob/${encodeURIComponent(at)}/${file.split("/").map(encodeURIComponent).join("/")}${line ? `#L${Number(line)}` : ""}`;
+  return `${base}/blob/${encodeURIComponent(at)}/${((META.repo_prefix || "") + file).split("/").filter(Boolean).map(encodeURIComponent).join("/")}${line ? `#L${Number(line)}` : ""}`;
 };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const relLabel = r => T.rel[r] || r;
@@ -560,7 +561,7 @@ function select(id, moveFocus) {
 function renderPanel(n, outs, insAll) {
   let ins = insAll;
   const c = cur(n), L = laneOf(n.layer);
-  let h = `<div class="actions"><button type="button" class="btn back" data-back="${esc(n.id)}">${esc(T.back)}</button><button type="button" class="btn" data-clear="1">${esc(T.clear)}</button></div>`;
+  let h = `<div class="actions"><button type="button" class="btn back" data-back="${esc(n.id)}">${esc(view === "map" ? T.back : T.backList)}</button><button type="button" class="btn" data-clear="1">${esc(T.clear)}</button></div>`;
   h += `<h2 id="cg-panel-title">${esc(n.label)}</h2><p class="file">${esc(n.file)}</p>`;
   h += `<div class="meta"><span class="badge" style="--lc:${L.c}">${esc(L.id)} · ${esc(L.name)}</span>` +
     (n.domain ? `<span>${esc(T.group)}: ${esc(n.domain)}</span>` : "") +
@@ -633,7 +634,13 @@ panel.addEventListener("click", ev => {
   const t = ev.target.closest("button"); if (!t) return;
   if (t.dataset.go) jumpTo(t.dataset.go);
   else if (t.dataset.clear) clearSel();
-  else if (t.dataset.back) { openSheet(false); const el = nodeEls[t.dataset.back]; if (el) { el.scrollIntoView({ behavior: smooth(), block: "center" }); el.focus({ preventScroll: true }); } }
+  else if (t.dataset.back) {
+    openSheet(false);
+    // Return to whatever opened the panel: the card on the map, or the item in the current list.
+    const el = view === "map" ? nodeEls[t.dataset.back]
+      : (view === "soc2" ? soc2El : risksEl).querySelector(`[data-file="${CSS.escape(t.dataset.back)}"]`);
+    if (el) { el.scrollIntoView({ behavior: smooth(), block: "center" }); el.focus({ preventScroll: true }); }
+  }
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !tip.hidden) { hideTip(); return; } if (ev.key === "Escape" && curSel) { const id = curSel; clearSel(); nodeEls[id]?.focus(); } });
 

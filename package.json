@@ -1,0 +1,22 @@
+{
+  "name": "turnrow-code-graph",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Hybrid code graph: AST structure plus curated meaning, rendered as an accessible viewer.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "example": "node skills/code-graph/scripts/cli.mjs build --config examples/notes-app/code-graph.config.json",
+    "example:check": "node skills/code-graph/scripts/cli.mjs check --config examples/notes-app/code-graph.config.json",
+    "test": "node --test test/*.test.mjs",
+    "test:viewer": "node test/viewer-a11y.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.0",
+    "playwright-core": "^1.49.0",
+    "typescript": "^5.7.0"
+  }
+}

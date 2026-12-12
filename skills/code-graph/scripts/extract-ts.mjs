@@ -16,6 +16,11 @@
 // code line and symbol they apply to, `server-only`, and Next.js route settings.
 // These are statements the file makes about itself, so they are structure, not
 // curation: the viewer shows them as "in the code" and lets them win over curation.
+//
+// Astro components (.astro) are nodes too: their frontmatter and their bundled
+// <script> blocks are read as TypeScript, with the markup blanked so line numbers
+// stay exact. Imports of .astro files resolve relative to the importer or through
+// tsconfig "paths".
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -47,11 +52,12 @@ const exclude = flag("--exclude") ? new RegExp(flag("--exclude")) : null;
 const testsRe = flag("--tests") ? new RegExp(flag("--tests")) : null;
 if (out.startsWith(repo + path.sep)) throw new Error("outFile must be OUTSIDE the graphed repo");
 
-const SRC = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+const SRC = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|astro)$/;
 // -z: raw paths. Without it git quotes names with non-ASCII characters ("caf\303\251.ts")
 // and those files silently drop out of the graph.
 const tracked = execFileSync("git", ["-C", repo, "ls-files", "-z"], { encoding: "utf8", maxBuffer: 1 << 28 })
   .split("\0").filter(Boolean);
+const trackedSet = new Set(tracked);
 const inSeed = (f) => seeds.length === 0 || seeds.some((s) => f === s || f.startsWith(s.replace(/\/$/, "") + "/"));
 const files = tracked.filter((f) => SRC.test(f) && !f.endsWith(".d.ts") && inSeed(f) && !(exclude && exclude.test(f)));
 const fileSet = new Set(files);
@@ -125,7 +131,59 @@ function readMetadata(text, sf, lineOf) {
   return Object.keys(md).length ? md : null;
 }
 
+// The code in an .astro file, as TypeScript with every other line blanked: the
+// frontmatter between the opening "---" fences, and each <script> the bundler
+// processes (not is:inline, and only JavaScript types).
+function astroCode(text) {
+  const lines = text.split("\n");
+  const keep = new Array(lines.length).fill(false);
+  let i = 0;
+  while (i < lines.length && !lines[i].trim()) i++;
+  if (lines[i]?.trim() === "---") {
+    let j = i + 1;
+    while (j < lines.length && lines[j].trim() !== "---") keep[j++] = true;
+    if (j >= lines.length) keep.fill(false);
+  }
+  const offsets = [];
+  let pos = 0;
+  for (const l of lines) { offsets.push(pos); pos += l.length + 1; }
+  const chars = text.split("").map((c) => (c === "\n" ? "\n" : " "));
+  for (let k = 0; k < lines.length; k++)
+    if (keep[k]) for (let c = 0; c < lines[k].length; c++) chars[offsets[k] + c] = lines[k][c];
+  for (const m of text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    const attrs = m[1];
+    if (/\bis:inline\b/.test(attrs) || /\bsrc\s*=/.test(attrs)) continue;
+    const type = attrs.match(/\btype\s*=\s*["']([^"']*)["']/i)?.[1];
+    if (type && !/^(module|text\/(java|type)script|application\/(java|type)script)$/i.test(type)) continue;
+    const start = m.index + m[0].indexOf(">") + 1;
+    for (let c = 0; c < m[2].length; c++) chars[start + c] = m[2][c];
+  }
+  return chars.join("");
+}
+
+// TypeScript's resolver doesn't know .astro: resolve it relative to the importer or
+// through a tsconfig "paths" alias, and only to a tracked file.
+function resolveAstro(spec, fromAbs) {
+  const candidates = [];
+  if (spec.startsWith(".")) candidates.push(path.resolve(path.dirname(fromAbs), spec));
+  else {
+    const base = options.baseUrl ?? options.pathsBasePath ?? (cfgPath ? path.dirname(cfgPath) : repo);
+    for (const [pattern, targets] of Object.entries(options.paths ?? {})) {
+      const star = pattern.indexOf("*");
+      const prefix = star > -1 ? pattern.slice(0, star) : pattern;
+      const suffix = star > -1 ? pattern.slice(star + 1) : "";
+      if (star > -1 ? !(spec.startsWith(prefix) && spec.endsWith(suffix)) : spec !== pattern) continue;
+      const middle = star > -1 ? spec.slice(prefix.length, spec.length - suffix.length) : "";
+      for (const t of targets) candidates.push(path.resolve(base, t.replace("*", middle)));
+    }
+  }
+  const hit = candidates.map(rel).find((f) => trackedSet.has(f));
+  if (hit) return { kind: "internal", file: hit };
+  return spec.startsWith(".") || candidates.length ? { kind: "unresolved" } : { kind: "external" };
+}
+
 function resolve(spec, fromAbs) {
+  if (/\.astro$/.test(spec)) return resolveAstro(spec, fromAbs);
   const r = ts.resolveModuleName(spec, fromAbs, options, host, cache).resolvedModule;
   if (!r) {
     // node_modules may not be installed: a bare specifier that matches no
@@ -139,9 +197,13 @@ function resolve(spec, fromAbs) {
 
 for (const f of files) {
   const abs = path.join(repo, f);
-  const text = fs.readFileSync(abs, "utf8");
-  const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true);
-  const exportsList = [];
+  const raw = fs.readFileSync(abs, "utf8");
+  const isAstro = f.endsWith(".astro");
+  const text = isAstro ? astroCode(raw) : raw;
+  const sf = isAstro
+    ? ts.createSourceFile(abs + ".ts", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    : ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true);
+  const exportsList = isAstro ? [{ name: "default", kind: "component", line: 1 }] : [];
   const directives = [];
   for (const st of sf.statements) {
     if (ts.isExpressionStatement(st) && ts.isStringLiteral(st.expression)) directives.push(st.expression.text);
@@ -207,7 +269,7 @@ for (const f of files) {
   };
   visit(sf);
   const md = readMetadata(text, sf, lineOf);
-  nodes.push({ id: f, source_file: f, loc: text.split("\n").length, hash: blob[f] ?? null, directives, exports: exportsList, ...(md ? { md } : {}) });
+  nodes.push({ id: f, source_file: f, loc: raw.split("\n").length, hash: blob[f] ?? null, directives, exports: exportsList, ...(md ? { md } : {}) });
 }
 
 // Which test files import each graphed file directly. Structure only: an import is
@@ -219,7 +281,10 @@ if (testsRe) {
   testFileCount = testFiles.length;
   for (const t of testFiles) {
     const abs = path.join(repo, t);
-    const sf = ts.createSourceFile(abs, fs.readFileSync(abs, "utf8"), ts.ScriptTarget.Latest, true);
+    const src = fs.readFileSync(abs, "utf8");
+    const sf = t.endsWith(".astro")
+      ? ts.createSourceFile(abs + ".ts", astroCode(src), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+      : ts.createSourceFile(abs, src, ts.ScriptTarget.Latest, true);
     const specs = new Set();
     const v = (n) => {
       if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier)) specs.add(n.moduleSpecifier.text);

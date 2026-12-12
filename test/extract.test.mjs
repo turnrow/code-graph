@@ -86,3 +86,29 @@ test("a project whose typescript package has no compiler API (TypeScript 7) is r
   assert.match(raw.meta.extractor, /^typescript 5\./);
   assert.deepEqual(raw.edges.map((e) => `${e.source}->${e.target}`), ["src/a.ts->src/b.ts"]);
 });
+
+test("an import of a workspace package, through its node_modules symlink, is internal", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const { tmp, script } = await import("./helpers.mjs");
+  const dir = tmp();
+  const write = (p, text) => { fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), text); };
+  write("package.json", '{"private":true,"workspaces":["packages/*"]}\n');
+  write("tsconfig.json", '{"compilerOptions":{"module":"NodeNext","moduleResolution":"NodeNext","allowImportingTsExtensions":true,"noEmit":true}}\n');
+  write("packages/money/package.json", '{"name":"@acme/money","type":"module"}\n');
+  write("packages/money/src/cents.ts", "export const cents = (n: bigint) => n;\n");
+  write("packages/app/package.json", '{"name":"@acme/app","type":"module"}\n');
+  write("packages/app/src/main.ts", "import { cents } from '@acme/money/src/cents.ts';\nimport { readFileSync } from 'node:fs';\nexport const x = cents(1n) && readFileSync;\n");
+  // What `npm install` makes for a workspace: a symlink under node_modules, untracked.
+  fs.mkdirSync(path.join(dir, "node_modules/@acme"), { recursive: true });
+  fs.symlinkSync("../../packages/money", path.join(dir, "node_modules/@acme/money"));
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  execFileSync("git", ["add", "package.json", "tsconfig.json", "packages"], { cwd: dir });
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "fixture"], { cwd: dir });
+  const out = path.join(tmp(), "raw.json");
+  script("extract-ts.mjs", [dir, out, "--seeds", "packages"]);
+  const raw = JSON.parse(fs.readFileSync(out, "utf8"));
+  assert.deepEqual(raw.edges.map((e) => `${e.source}->${e.target}`), ["packages/app/src/main.ts->packages/money/src/cents.ts"]);
+  assert.deepEqual(Object.keys(raw.diagnostics.external_packages), ["node:fs"]);
+});

@@ -201,6 +201,12 @@ function resolve(spec, fromAbs) {
     const aliased = Object.keys(options.paths ?? {}).some((p) => spec.startsWith(p.replace(/\*$/, "")));
     return spec.startsWith(".") || spec.startsWith("/") || aliased ? { kind: "unresolved" } : { kind: "external" };
   }
+  // A workspace package (npm, pnpm or yarn workspaces) is reached through a
+  // node_modules symlink: the compiler flags it external but resolves it to its
+  // real path, a tracked file in this repo. That is an internal import.
+  const real = fs.realpathSync(r.resolvedFileName);
+  const file = rel(real);
+  if (!real.includes(`${path.sep}node_modules${path.sep}`) && trackedSet.has(file)) return { kind: "internal", file };
   if (r.isExternalLibraryImport || r.resolvedFileName.includes("/node_modules/")) return { kind: "external" };
   return { kind: "internal", file: rel(r.resolvedFileName) };
 }

@@ -34,3 +34,10 @@ jobs:
         with:
           name: viewer-screenshots
           path: screenshots/
+
+  # The reusable workflow, called the way a repo would call it, on the example.
+  reusable-check:
+    uses: ./.github/workflows/check.yml
+    with:
+      code-graph-ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      config: examples/notes-app/code-graph.config.json

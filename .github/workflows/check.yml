@@ -1,0 +1,74 @@
+# Reusable check for a repo that keeps a code graph: the curation is current
+# (`cli.mjs check --strict`) and the in-file metadata is valid (`cli.mjs metadata`).
+#
+# Call it pinned by full commit SHA, and pass the same SHA as code-graph-ref so the
+# scripts match the workflow:
+#
+#   jobs:
+#     code-graph:
+#       uses: turnrow/code-graph/.github/workflows/check.yml@<40-character SHA>
+#       with:
+#         code-graph-ref: <the same SHA>
+#
+# It needs no secrets and only reads the repo.
+name: Code graph check
+
+on:
+  workflow_call:
+    inputs:
+      code-graph-ref:
+        description: Full commit SHA of turnrow/code-graph to run; the one this workflow is pinned to.
+        type: string
+        required: true
+      config:
+        description: Path of code-graph.config.json in the calling repo.
+        type: string
+        default: code-graph.config.json
+      strict:
+        description: Run check with --strict, so stale curation fails.
+        type: boolean
+        default: true
+      metadata:
+        description: Run the in-file metadata check.
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repo being graphed
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Fetch code-graph at the pinned commit
+        env:
+          REF: ${{ inputs.code-graph-ref }}
+        run: |
+          if ! [[ "$REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::code-graph-ref must be a full 40-character commit SHA, got '$REF'"
+            exit 1
+          fi
+          tool="$RUNNER_TEMP/code-graph"
+          git init -q "$tool"
+          git -C "$tool" fetch -q --depth 1 https://github.com/turnrow/code-graph "$REF"
+          git -C "$tool" checkout -q FETCH_HEAD
+          npm ci --prefix "$tool" --ignore-scripts --no-audit --no-fund
+          echo "CODE_GRAPH=$tool/skills/code-graph/scripts/cli.mjs" >> "$GITHUB_ENV"
+      - name: Curation is current
+        env:
+          CONFIG: ${{ inputs.config }}
+          STRICT: ${{ inputs.strict && '--strict' || '' }}
+        run: node "$CODE_GRAPH" check --config "$CONFIG" --out "$RUNNER_TEMP/code-graph-out" $STRICT
+      - name: In-file metadata
+        if: inputs.metadata
+        env:
+          CONFIG: ${{ inputs.config }}
+        run: node "$CODE_GRAPH" metadata --config "$CONFIG"

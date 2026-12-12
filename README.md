@@ -60,6 +60,23 @@ node path/to/code-graph/skills/code-graph/scripts/cli.mjs check --config code-gr
 
 Outputs go outside the graphed repository, to `--out` or a temp folder. The config's fields are described in [Step 3](skills/code-graph/references/step-3-arrange.md#the-config-file-and-cli-typescript-and-javascript); the description fields in [Step 5](skills/code-graph/references/step-5-curation.md). TypeScript and JavaScript are extracted with the TypeScript compiler; other languages and document collections go through the older `build.py` path described in [Step 2](skills/code-graph/references/step-2-extract.md) and [docs mode](skills/code-graph/references/docs-mode.md).
 
+## Check it in CI
+
+A repo that keeps a code graph can call the reusable workflow, which runs `check --strict` and `metadata` with read-only permissions and no secrets:
+
+```yaml
+jobs:
+  code-graph:
+    uses: turnrow/code-graph/.github/workflows/check.yml@<full commit SHA>
+    with:
+      code-graph-ref: <the same SHA>
+      # config: code-graph.config.json   (default)
+      # strict: true                     (default)
+      # metadata: true                   (default)
+```
+
+Pin it by **full commit SHA**, and pass the same SHA as `code-graph-ref` so the scripts it runs match the workflow. There are no release tags yet; they may be added later, and a SHA pin keeps working either way.
+
 ## About the SOC 2 view
 
 It organizes evidence; it is not compliance advice and doesn't make anything compliant. The criteria list in [frameworks/tsc2017.json](skills/code-graph/frameworks/tsc2017.json) uses short plain-language names of our own, not the AICPA's wording. Which controls you have and what they map to is yours to decide, ideally with your auditor.

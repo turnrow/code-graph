@@ -202,7 +202,7 @@ index from the palette:
 
 The template lays out one horizontal **lane** per layer, top to bottom by `id`,
 each lane holding its nodes as cards. A node card shows the label, its in/out
-degrees, and a dot (green = curated, grey = not). Clicking a node lights its edges
+degrees, and a dot (green = curated, gray = not). Clicking a node lights its edges
 (solid = out, dashed = in) and fills the side panel:
 
 ```

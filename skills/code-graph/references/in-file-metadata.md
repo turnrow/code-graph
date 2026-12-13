@@ -61,7 +61,13 @@ A marker is a line comment that applies to the next line of code; continue it on
 
 ### Data classification (Prisma)
 
-With `metadata.prisma` set to the schema path, `///` comments on models and fields carry `@class <public|internal|confidential|restricted> [personal]`, `@retention <policy>` and `@erase <requirement ID>|cascade`. A model's tags are the default for its fields; a field's tags override them. The check validates the values and reports `personal` fields with no `@erase` and `confidential` or higher with no `@retention`; `require: ["class"]` makes an unclassified model an error.
+With `metadata.prisma` set to the schema path, `///` comments on models and fields carry three tags. A model's tags are the default for its fields; a field's tags override them. Relation fields (whose type is another model) are skipped: only stored columns are classified.
+
+- `@class <public|internal|confidential|restricted> [personal]`: sensitivity, plus `personal` when the data identifies or relates to a person.
+- `@retention <policy>`: how long it is kept: a requirement ID, a setting, `until <event>`, or `indefinite` when nothing ever deletes it. Say what the code does today, not what it should.
+- `@erase <how>`: how it is removed when the person it is about asks: a requirement ID whose flow erases it, `cascade` when such a flow deletes its parent, `expiry` when it lasts minutes and is swept, or `kept <reason>` when it is deliberately retained (an append-only security or legal record). Several can be listed, separated by commas.
+
+The check validates the values and reports, per model (or per field when the field has its own tags): `personal` data with no `@erase` (no one can have it removed), `personal` data kept `indefinite`ly, data deliberately kept, and `confidential` or higher with no `@retention`. `--gaps` lists the first two by name. `require: ["class"]` makes an unclassified model an error.
 
 ### Config
 

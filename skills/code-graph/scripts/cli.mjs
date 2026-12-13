@@ -5,7 +5,7 @@
 //
 //   node cli.mjs build [--config <path>] [--out <dir>]   extract, arrange, assemble the viewer
 //   node cli.mjs check [--config <path>] [--strict]      extract, arrange, check the curation
-//   node cli.mjs metadata [--config <path>] [--json]     check the in-file metadata
+//   node cli.mjs metadata [--config <path>] [--json] [--gaps] check the in-file metadata
 //   node cli.mjs extract | arrange                       one step
 //
 // Config paths are relative to the config file's folder, which is taken as the repo
@@ -40,7 +40,7 @@ if (cmd === "metadata") {
   try {
     execFileSync(process.execPath, [path.join(here, "metadata.mjs"), repo, configPath,
       ...(config.controls ? ["--controls", at(config.controls)] : []),
-      ...args.filter((a) => a === "--json" || a.startsWith("--require="))], { stdio: "inherit" });
+      ...args.filter((a) => a === "--json" || a === "--gaps" || a.startsWith("--require="))], { stdio: "inherit" });
     process.exit(0);
   } catch (e) {
     process.exit(e.status ?? 1);

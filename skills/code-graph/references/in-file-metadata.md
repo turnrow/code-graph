@@ -1,6 +1,6 @@
 # In-file metadata
 
-Some of what a code graph says about a file is better said by the file itself: it changes when the file changes, a reviewer sees it in the same diff, and an agent reads it the moment it opens the file. The extractor reads these statements as structure; the viewer shows them labelled "in the code" and lets them win over curation. Curation keeps only what doesn't belong in the code.
+Some of what a code graph says about a file is better said by the file itself: it changes when the file changes, a reviewer sees it in the same diff, and an agent reads it the moment it opens the file. The extractor reads these statements as structure; the viewer shows them labeled "in the code" and lets them win over curation. Curation keeps only what doesn't belong in the code.
 
 **The test for moving a fact into the file:** does it describe the file in a way that changes only when the file changes? If it depends on other files (what breaks downstream, which alert would notice) or is a judgment about the code (a risk, its severity), it stays in the curation.
 

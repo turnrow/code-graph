@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { SCRIPTS, tmp } from "./helpers.mjs";
-import { checkMetadata, startsWithUseServer } from "../skills/code-graph/scripts/metadata.mjs";
+import { checkMetadata, formatReport, startsWithUseServer } from "../skills/code-graph/scripts/metadata.mjs";
 
 // An invented repo, written to a temp folder and committed so `git ls-files` sees it.
 function repo(files) {
@@ -186,13 +186,49 @@ model Tag {
   const r = run({ "db/schema.prisma": schema }, { ...META, prisma: "db/schema.prisma", require: ["class"] });
   assert.equal(r.schema.models, 2);
   assert.equal(r.schema.classified, 1);
-  // A field's own @class overrides the model's, so Person.note is no longer personal.
-  assert.deepEqual(r.schema.personalNoErase, ["Person.id"]);
-  assert.deepEqual(r.schema.confidentialNoRetention, ["Person.id", "Person.other"]);
+  // A field's own @class overrides the model's, so Person.note is no longer personal. A field
+  // that only inherits its model's tags is reported as the model.
+  assert.deepEqual(r.schema.personalNoErase, ["Person"]);
+  assert.deepEqual(r.schema.confidentialNoRetention, ["Person", "Person.other"]);
   const m = msgs(r).join("\n");
   assert.match(m, /db\/schema.prisma:6: @class must be one of/);
-  assert.match(m, /db\/schema.prisma:8: @erase NOTE-77 is neither cascade nor a requirement/);
+  assert.match(m, /db\/schema.prisma:8: @erase NOTE-77: use a requirement ID, cascade, expiry or kept <reason>/);
   assert.match(m, /model Tag has no @class/);
+});
+
+test("@erase takes expiry, kept <reason> and lists; relation fields are skipped", () => {
+  const schema = `/// @class restricted personal @retention indefinite @erase kept (append-only audit record)
+model Audit {
+  id String
+  owner Person
+}
+/// @class internal personal @retention minutes @erase expiry
+model Code {
+  id String
+}
+/// @class confidential personal @retention NOTE-01 @erase NOTE-01, cascade
+model Person {
+  id String
+  /// @erase forever
+  name String
+}
+/// @class confidential personal @retention indefinite
+model Lead {
+  id String
+}
+`;
+  const r = run({ "db/schema.prisma": schema }, { ...META, prisma: "db/schema.prisma" });
+  assert.deepEqual(r.schema.personalNoErase, ["Lead"]);
+  assert.deepEqual(r.schema.personalIndefinite, ["Audit", "Lead"]);
+  assert.deepEqual(r.schema.kept, ["Audit"]);
+  const m = msgs(r).filter((x) => x.startsWith("db/schema.prisma"));
+  assert.equal(m.length, 1);
+  assert.match(m[0], /:13: @erase forever: use a requirement ID, cascade, expiry or kept <reason>/);
+  const { stdout } = formatReport(r, "META.md", { gaps: true });
+  assert.match(stdout, /no erasure path 1 · kept indefinitely 2 · deliberately kept 1/);
+  assert.match(stdout, /No erasure path:\n {2}Lead/);
+  assert.match(stdout, /Kept indefinitely:\n {2}Audit\n {2}Lead/);
+  assert.doesNotMatch(formatReport(r).stdout, /No erasure path:/);
 });
 
 test("cli.mjs metadata prints the report and exits 1 on problems", () => {

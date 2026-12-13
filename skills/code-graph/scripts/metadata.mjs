@@ -192,7 +192,16 @@ export function checkMetadata(root, meta = {}, { controls: controlsPath, require
 
 function checkSchema(root, schemaPath, REQ_IDS, REQUIRE, err) {
   const schema = fs.readFileSync(path.join(root, schemaPath), "utf8").split("\n");
-  const out = { models: 0, classified: 0, personalNoErase: [], confidentialNoRetention: [] };
+  const out = {
+    models: 0,
+    classified: 0,
+    personalNoErase: new Set(),
+    personalIndefinite: new Set(),
+    kept: new Set(),
+    confidentialNoRetention: new Set(),
+  };
+  // Relation fields point at other models; only stored columns are classified.
+  const MODEL_NAMES = new Set(schema.map((l) => l.match(/^model\s+(\w+)/)?.[1]).filter(Boolean));
   let pending = [], model = null;
   schema.forEach((l, i) => {
     const doc = l.match(/^\s*\/\/\/(.*)$/);
@@ -207,7 +216,11 @@ function checkSchema(root, schemaPath, REQ_IDS, REQUIRE, err) {
       return t;
     };
     const mm = l.match(/^model\s+(\w+)\s*\{/);
-    const fm = model && l.match(/^\s+(\w+)\s+\w/);
+    const fm = model && l.match(/^\s+(\w+)\s+(\w+)/);
+    if (fm && MODEL_NAMES.has(fm[2])) {
+      pending = [];
+      return;
+    }
     if (mm || fm) {
       const t = tagsOf();
       if (t.class) {
@@ -215,8 +228,10 @@ function checkSchema(root, schemaPath, REQ_IDS, REQUIRE, err) {
         if (!LEVELS.includes(lvl) || rest.some((r) => r !== "personal"))
           err(schemaPath, t.class.line, `@class must be one of ${LEVELS.join(", ")}, optionally followed by personal`);
       }
-      if (t.erase && t.erase.v !== "cascade" && !(REQ_IDS && REQ_IDS.has(t.erase.v)))
-        err(schemaPath, t.erase.line, `@erase ${t.erase.v} is neither cascade nor a requirement`);
+      if (t.erase)
+        for (const part of t.erase.v.split(/,(?![^(]*\))/).map((x) => x.trim()))
+          if (!(part === "cascade" || part === "expiry" || /^kept\s+\S/.test(part) || (REQ_IDS && REQ_IDS.has(part))))
+            err(schemaPath, t.erase.line, `@erase ${part}: use a requirement ID, cascade, expiry or kept <reason>`);
       if (mm) {
         model = { name: mm[1], ...t };
         out.models++;
@@ -224,18 +239,25 @@ function checkSchema(root, schemaPath, REQ_IDS, REQUIRE, err) {
         else if (REQUIRE.has("class")) err(schemaPath, i + 1, `model ${mm[1]} has no @class`);
       } else {
         const cls = (t.class ?? model.class)?.v ?? "";
-        const name = `${model.name}.${fm[1]}`;
-        if (/\bpersonal\b/.test(cls) && !(t.erase ?? model.erase)) out.personalNoErase.push(name);
-        if (/^(confidential|restricted)/.test(cls) && !(t.retention ?? model.retention)) out.confidentialNoRetention.push(name);
+        const erase = (t.erase ?? model.erase)?.v ?? "";
+        const retention = (t.retention ?? model.retention)?.v ?? "";
+        // A field that only inherits its model's tags is reported as the model.
+        const name = t.class || t.erase || t.retention ? `${model.name}.${fm[1]}` : model.name;
+        if (/\bpersonal\b/.test(cls)) {
+          if (!erase) out.personalNoErase.add(name);
+          if (/^indefinite\b/.test(retention)) out.personalIndefinite.add(name);
+          if (/\bkept\b/.test(erase)) out.kept.add(name);
+        }
+        if (/^(confidential|restricted)/.test(cls) && !retention) out.confidentialNoRetention.add(name);
       }
     }
     if (/^\}/.test(l)) model = null;
     pending = [];
   });
-  return out;
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v instanceof Set ? [...v] : v]));
 }
 
-export function formatReport({ errors, report, schema }, spec) {
+export function formatReport({ errors, report, schema }, spec, { gaps = false } = {}) {
   const pct = (a, b) => (b ? `${a} of ${b}` : "0");
   const out = [`Code metadata${spec ? ` (${spec})` : ""}`,
     `  license lines   ${pct(report.spdx, report.files)} files`,
@@ -244,15 +266,20 @@ export function formatReport({ errors, report, schema }, spec) {
     `  markers         ${MARKERS.map((m) => `${m} ${report.markers[m]}`).join(" · ")}`];
   const ids = Object.entries(report.controls);
   if (ids.length) out.push(`  controls        ${ids.map(([id, fs]) => `${id} ${fs.length}`).join(" · ")}`);
-  if (schema)
-    out.push(`  schema          ${pct(schema.classified, schema.models)} models classified; ${schema.personalNoErase.length} personal fields without @erase; ${schema.confidentialNoRetention.length} confidential fields without @retention`);
+  if (schema) {
+    out.push(`  schema          ${pct(schema.classified, schema.models)} models classified; ${schema.confidentialNoRetention.length} confidential without @retention`);
+    out.push(`  personal data   no erasure path ${schema.personalNoErase.length} · kept indefinitely ${schema.personalIndefinite.length} · deliberately kept ${schema.kept.length} (models or fields)`);
+    if (gaps)
+      for (const [label, list] of [["No erasure path", schema.personalNoErase], ["Kept indefinitely", schema.personalIndefinite]])
+        if (list.length) out.push(`\n${label}:\n  ${list.join("\n  ")}`);
+  }
   return { stdout: out.join("\n") + `\n\n${errors.length ? `${errors.length} problem(s).` : "No problems."}`, stderr: errors.map((e) => `${e.file}:${e.line}: ${e.msg}`) };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [root, configPath, ...rest] = process.argv.slice(2);
   if (!root || !configPath) {
-    console.error("Usage: node metadata.mjs <repo> <config.json> [--controls <registry.json>] [--require=a,b] [--json]");
+    console.error("Usage: node metadata.mjs <repo> <config.json> [--controls <registry.json>] [--require=a,b] [--json] [--gaps]");
     process.exit(2);
   }
   const flag = (n) => { const i = rest.indexOf(n); return i > -1 ? rest[i + 1] : undefined; };
@@ -267,7 +294,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   if (rest.includes("--json")) process.stdout.write(JSON.stringify(result, null, 1) + "\n");
   else {
-    const { stdout, stderr } = formatReport(result, meta.spec);
+    const { stdout, stderr } = formatReport(result, meta.spec, { gaps: rest.includes("--gaps") });
     const [head, tail] = stdout.split("\n\n");
     console.log(head);
     for (const l of stderr) console.error(l);
